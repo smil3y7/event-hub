@@ -389,8 +389,8 @@ main.content { max-width: 900px; margin: 0 auto; padding: 2rem 1.5rem; }
 
       <div class="field">
         <label for="lib-desc">Povzetek</label>
-        <textarea id="lib-desc" maxlength="600" rows="3"></textarea>
-        <p class="hint" style="margin-top:0.35rem">Prikaže se na kartici, v predogledu pri deljenju na omrežjih in v e-pošti. Pri članku, če ga pustiš praznega, se vzame začetek besedila.</p>
+        <textarea id="lib-desc" maxlength="3000" rows="6" oninput="libDescCount()"></textarea>
+        <p class="hint" style="margin-top:0.35rem"><span id="lib-desc-count">0</span> / 3000 znakov. V celoti se vidi v podrobnostih vnosa; na kartici, v predogledu pri deljenju in v e-pošti se samodejno skrajša. Pri članku, če ga pustiš praznega, se vzame začetek besedila.</p>
       </div>
 
       <div class="field">
@@ -2145,6 +2145,7 @@ function libGuessKind(url) {
     return 'link';
   } catch { return ''; }
 }
+function libDescCount() { document.getElementById('lib-desc-count').textContent = document.getElementById('lib-desc').value.length; }
 function libUpdateUrlHint() {
   const url = document.getElementById('lib-url').value.trim(); const hint = document.getElementById('lib-url-hint');
   if (!url) { hint.textContent = ''; return; }
@@ -2190,6 +2191,7 @@ async function libOpenEditor(source, id) {
   $('lib-body').value = body;
   $('lib-author').value = r?.authorName || '';
   $('lib-desc').value = r?.description || '';
+  libDescCount();
   $('lib-image').value = r?.imageUrl || '';
   libShowCover(r?.imageUrl || '');
   $('lib-cover-status').textContent = '';

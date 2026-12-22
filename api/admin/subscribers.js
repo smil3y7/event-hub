@@ -122,6 +122,10 @@ export default async function handler(req, res) {
       const stored = await kv.get(`resource_body:${r.id}`);
       summary = excerpt(typeof stored === 'string' ? stored : stored?.md, 500);
     }
+    if (summary.length > 700) {
+      const cut = summary.substring(0, 700);
+      summary = cut.substring(0, Math.max(cut.lastIndexOf(' '), 500)) + '…'; // the full text is one click away
+    }
     const intro = String(note || '').trim().substring(0, 600);
     const origin = getOrigin(req);
     const link = `${origin}/l/${encodeURIComponent(r.slug)}`; // share URL: preview-friendly if forwarded

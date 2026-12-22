@@ -122,7 +122,7 @@ async function handleShare(req, res) {
     const stored = await kv.get(`resource_body:${resource.id}`);
     description = excerpt(typeof stored === 'string' ? stored : stored?.md, 200);
   }
-  description = description || siteTitle;
+  description = excerpt(description, 300) || siteTitle; // social cards show ~200-300 chars anyway
 
   let image = resource.imageUrl;
   if (!image && resource.videoProvider === 'youtube' && resource.videoId) {

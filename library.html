@@ -237,7 +237,7 @@ function openItem(slug, push = true) {
     </div>
     <h2>${escapeHtml(r.title)}</h2>
     ${video ? `<div style="margin-bottom:1.2rem">${video}</div>` : (r.imageUrl ? `<img class="event-image" src="${escapeHtml(r.imageUrl)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()" style="margin-bottom:1.2rem">` : '')}
-    ${r.description ? `<p>${escapeHtml(r.description)}</p>` : ''}
+    ${r.description ? `<p style="white-space:pre-line">${escapeHtml(r.description)}</p>` : ''}
     ${tags.length ? `<div class="tag-pills-row">${renderTagPills(tags, false)}</div>` : ''}
     ${evs.length ? `<div class="chip-row"><span class="chip-label">Iz dogodka:</span>${evs.map(ev => `<a class="event-chip" href="/events.html?id=${encodeURIComponent(ev.id)}">${escapeHtml(ev.title)}</a>`).join('')}</div>` : ''}
     <div class="modal-action-row">

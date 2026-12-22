@@ -22,6 +22,7 @@ import {
 import { randomUUID } from 'crypto';
 
 const MAX_BODY = 100000;
+const MAX_DESC = 3000; // summary shown in full in the detail view; cards/previews/e-mails shorten it themselves
 
 async function uniqueSlug(title) {
   const base = (slugify(title).substring(0, 60).replace(/-$/, '')) || 'vnos';
@@ -115,7 +116,7 @@ export default async function handler(req, res) {
 
     const fields = {
       id, slug, title,
-      description: String(b.description || '').trim().substring(0, 600),
+      description: String(b.description || '').trim().substring(0, MAX_DESC),
       source, kind, url, imageUrl, videoProvider, videoId,
       tagType: typeof b.tagType === 'string' ? b.tagType.trim().substring(0, 40) : '',
       tagThemes: JSON.stringify(tagThemes),
