@@ -14,27 +14,32 @@ _shared.js                  skupna JS logika za javne strani
 api/
   _lib.js                 skupne pomožne funkcije (CORS, JWT verify, rate limiting, normalizeRecord, pipelineHgetall)
   _kv.js                   centraliziran Upstash Redis klient
-  setup.js                 enkratni seed (zažene se ENKRAT po deployu)
   subscribe.js              POST – prijava (?action=subscribe, privzeto) in odjava (?action=unsubscribe)
                               (rate limited: 5/uro/IP prijava, 10/uro/IP odjava)
-  events.js                    GET – javni seznam dogodkov + nastavitve + oznake
+  public.js                    GET – vsi javni podatki, routirano po ?view=: events (privzeto: dogodki + nastavitve + oznake +
+                                 indeks gradiva), library, article, share (HTML z Open Graph oznakami, dosegljiv kot /l/{slug})
   auth.js                       vse auth + user-management akcije v eni funkciji, routirano po ?action=
                                   (login / change-password / add-user / me / set-name /
-                                   list-users / delete-user) — zadnji dve rezervirani za master
+                                   list-users / delete-user / setup — enkratni seed, /api/setup je rewrite nanj) — zadnji dve rezervirani za master
   admin/
     events.js                     GET/POST/DELETE – CRUD dogodkov (JWT zaščiteno, odprto tudi za editor)
     subscribers.js                  GET – seznam naročnikov (?format=csv za CSV izvoz) — admin/master only
-    settings.js                       GET/PUT/POST/DELETE – nastavitve, ekipa, oznake
+    settings.js                       GET/PUT/POST/DELETE – nastavitve, ekipa, oznake; GET ?action=audit – dnevnik dejanj (admin/master only, ?limit=)
                                         (PUT/oznake admin/master only; ekipa odprta tudi za editor)
     upload-image.js                     POST – nalaganje slike dogodka (Vercel Blob, odprto tudi za editor)
-    audit.js                              GET – dnevnik dejanj (admin/master only, ?limit=)
+    library.js                            GET/POST/DELETE – knjižnica: povezave in lastni članki (editor lahko dodaja/ureja, brisanje admin/master)
 admin/
   audit.html                ločena stran za pregled dnevnika dejanj (izven glavne admin navigacije)
+  library.html              admin za knjižnico: seznam, urejevalnik povezav in člankov (Markdown), obveščanje naročnikov
+library.html             javna knjižnica (iskanje, filtri po vrsti/oznakah, detajl s klik-za-predvajanje videom, deljenje)
+article.html              javna stran lastnega članka (Markdown → očiščen HTML)
+vendor/                   marked + DOMPurify (lokalno, brez CDN) za prikaz člankov
+favicon.svg / .ico, apple-touch-icon.png, og-image.svg / .png   ikone in slika za deljenje (PNG, ker SVG ni podprt na omrežjih)
 vercel.json              CORS headers, Content-Type za _theme.css/_shared.css/_shared.js
 package.json              odvisnosti: @upstash/redis, @vercel/blob, bcryptjs, jsonwebtoken
 ```
 
-**Opomba o `api/auth.js`**: Vercel Hobby plan dovoli največ 12 serverless funkcij na deployment. Sorodne akcije so združene v skupne datoteke z internim routingom po `?action=`/`?format=` query parametru namesto ločenih datotek: `auth.js` pokriva vse auth + user-management akcije (bilo prej tudi `admin/users.js`), `subscribe.js` pokriva prijavo in odjavo (bilo prej tudi `unsubscribe.js`), `admin/subscribers.js` pokriva seznam in CSV izvoz (bilo prej tudi `admin/export.js`). Projekt trenutno uporablja **8 od 12** dovoljenih funkcij — pri dodajanju novih endpointov v prihodnje uporabi isti vzorec (nov `case`/query-param v obstoječi sorodni datoteki namesto nove datoteke), razen kadar gre za resnično drugačen tip telesa zahteve (npr. `upload-image.js` ostaja ločen zaradi multipart/binary parsanja).
+**Opomba o `api/auth.js`**: Vercel Hobby plan dovoli največ 12 serverless funkcij na deployment. Sorodne akcije so združene v skupne datoteke z internim routingom po `?action=`/`?format=` query parametru namesto ločenih datotek: `auth.js` pokriva vse auth + user-management akcije (bilo prej tudi `admin/users.js`), `subscribe.js` pokriva prijavo in odjavo (bilo prej tudi `unsubscribe.js`), `admin/subscribers.js` pokriva seznam in CSV izvoz (bilo prej tudi `admin/export.js`). Po dodani knjižnici projekt še vedno uporablja **8 od 12** dovoljenih funkcij (`setup` je združen v `auth.js`, `audit` v `admin/settings.js`, javni `events` je postal `public.js` z `?view=`) — pri dodajanju novih endpointov v prihodnje uporabi isti vzorec (nov `case`/query-param v obstoječi sorodni datoteki namesto nove datoteke), razen kadar gre za resnično drugačen tip telesa zahteve (npr. `upload-image.js` ostaja ločen zaradi multipart/binary parsanja).
 
 ## 🚀 Postavitev (deploy)
 
@@ -111,7 +116,7 @@ Pojdi na `https://tvoja-domena.vercel.app/admin.html`, prijavi se z enim od zgor
 
 1. **Gesla**: hashirana z bcrypt (12 rounds), nikoli shranjena ali prikazana v plaintext.
 2. **JWT_SECRET**: mora biti dolg, naključen string — brez njega lahko kdorkoli ponaredi žetone.
-3. **`/api/setup`**: po prvem zagonu je smiselno bodisi (a) zbrisati `api/setup.js` in redeployati, bodisi (b) zamenjati `SETUP_SECRET` env spremenljivko na nekaj neuporabnega — endpoint sam preveri `kv.exists('user:master')` in zavrne ponovni zagon, a dodatna previdnost ne škodi.
+3. **`/api/setup`** (zdaj akcija `setup` v `api/auth.js`): po prvem zagonu je smiselno bodisi (a) odstraniti `case 'setup'` in `handleSetup` iz `api/auth.js` in redeployati, bodisi (b) zamenjati `SETUP_SECRET` env spremenljivko na nekaj neuporabnega — endpoint sam preveri `kv.exists('user:master')` in zavrne ponovni zagon, a dodatna previdnost ne škodi.
 4. **CORS**: trenutno `Access-Control-Allow-Origin: *` — za produkcijo lahko v `vercel.json` omejiš na svojo domeno.
 5. **Rate limiting na prijavo**: `/api/auth?action=login` je omejen na 10 poskusov/uro/IP proti brute-force napadom na gesla.
 6. **CSV izvoz**: vrednosti, ki se začnejo z `=`, `+`, `-` ali `@` so zaščitene pred formula/CSV injection (spreadsheet aplikacije bi jih sicer lahko izvedle kot formulo).
@@ -265,3 +270,18 @@ Celovit pregled kode je odkril in odpravil naslednje:
 **N+1 poizvedbe odpravljene:** dodan `pipelineHgetall()` v `_lib.js`, ki namesto N posamičnih HTTP klicev proti Upstashu (`Promise.all(ids.map(id => kv.hgetall(...)))`) uporabi en sam pipeline klic. Uporabljeno na vseh 4 mestih, kjer se je pojavljalo: `api/events.js`, `api/admin/events.js`, `api/admin/subscribers.js`, `api/auth.js` (seznam uporabnikov).
 
 **CSS podvajanje odpravljeno:** nova skupna datoteka `_theme.css` z osnovno barvno paleto ("oneiro-dark"), ki jo zdaj uvozita `_shared.css` (javne strani) in neposredno povežeta `admin.html` ter `unsubscribe.html` (ki je imela isto podvajanje, a ni bila prej omenjena). Vsaka datoteka obdrži le svoje specifične vrednosti kot lokalen override (`--radius`/`--font` za javne strani, `--danger`/`--radius` za admin, `--danger` za unsubscribe) — vizualno se ni spremenilo ničesar, paleta se zdaj le ne more več po nesreči razhajati med datotekami.
+
+
+## Knjižnica (dec 2026)
+
+**Podatki (Redis):** `resource:{id}` (hash, metapodatki), `resource_body:{id}` (Markdown članka, ločeno da seznami ostanejo majhni), `resource_slug:{slug}` → id (stabilni URL-ji za deljenje), set `resources`, ter `library_index` (kompakten seznam objavljenih vnosov, povezanih z dogodki — prebere ga javni `events` payload za razdelek »Gradivo«; obnovi se ob vsaki spremembi knjižnice).
+
+**Dve vrsti vnosov:** `source: external` (povezava na video/članek/dokument; vrsta se zazna iz URL-ja) in `source: internal` (članek ekipe v Markdownu). Oboje je v istem seznamu, z istimi oznakami in povezavo na dogodke (`eventIds`).
+
+**Deljenje (e-pošta, družbena omrežja):** vse gre prek `/l/{slug}` (rewrite na `api/public.js?view=share`). Družbena omrežja ne izvajajo JavaScripta, zato ta URL vrne goli HTML z Open Graph/Twitter oznakami (naslov, povzetek, slika; pri YouTube videu brez slike sličica videa) in nato s JS preusmeri na pravo stran. Obvestilo naročnikom (`admin/subscribers.js?action=send-resource`) uporablja isto povezavo in ima povezavo za odjavo (dodana tudi vabilom).
+
+**Zasebnost:** video se naloži šele ob kliku (`youtube-nocookie.com`), sličice se ne nalagajo z YouTuba, Markdown knjižnici sta lokalni (`/vendor`), slike v člankih se nalagajo v Blob.
+
+**Varnost:** URL-ji so omejeni na `http(s)` (`safeHttpUrl`), Markdown gre skozi DOMPurify (brez `<script>`, `<iframe>`, `style`, `on*`, `javascript:`), vse ostalo prek `escapeHtml`.
+
+**Funkcije:** `setup` → `auth.js`, `audit` → `admin/settings.js?action=audit`, `events` → `public.js`; rewrites v `vercel.json` ohranijo `/api/setup` in `/api/events`. Zbrisati je treba `api/events.js`, `api/setup.js`, `api/admin/audit.js`.

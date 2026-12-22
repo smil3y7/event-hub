@@ -1,18 +1,28 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630">
-  <!-- Background -->
+  <defs>
+    <radialGradient id="glow" cx="50%" cy="42%" r="55%">
+      <stop offset="0" stop-color="#2d2460" stop-opacity="0.85"/>
+      <stop offset="0.6" stop-color="#14122b" stop-opacity="0.6"/>
+      <stop offset="1" stop-color="#0a0a12" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f6dd86"/>
+      <stop offset="1" stop-color="#c4a44a"/>
+    </linearGradient>
+  </defs>
   <rect width="1200" height="630" fill="#0a0a12"/>
-  <!-- Subtle grid -->
+  <rect width="1200" height="630" fill="url(#glow)"/>
   <line x1="0" y1="210" x2="1200" y2="210" stroke="#16162a" stroke-width="1"/>
   <line x1="0" y1="420" x2="1200" y2="420" stroke="#16162a" stroke-width="1"/>
   <line x1="400" y1="0" x2="400" y2="630" stroke="#16162a" stroke-width="1"/>
   <line x1="800" y1="0" x2="800" y2="630" stroke="#16162a" stroke-width="1"/>
-  <!-- Accent glow -->
-  <ellipse cx="600" cy="315" rx="280" ry="140" fill="#7c6dfa" opacity="0.06"/>
-  <!-- Star symbol -->
-  <text x="600" y="280" font-size="72" font-family="Georgia, serif" fill="#c4a44a" text-anchor="middle" opacity="0.9">✦</text>
-  <!-- Title placeholder — replace OG_SITE_TITLE in _meta.js or directly in HTML -->
-  <text x="600" y="360" font-size="36" font-family="Georgia, serif" fill="#e8e4ff" text-anchor="middle" opacity="0.95">Dogodki</text>
-  <text x="600" y="410" font-size="18" font-family="Georgia, serif" fill="#9d97c8" text-anchor="middle" opacity="0.7">Prebudi se v svoje sanje</text>
-  <!-- Bottom accent line -->
-  <rect x="520" y="450" width="160" height="2" fill="#7c6dfa" opacity="0.5" rx="1"/>
+  <!-- Mark (same as favicon), centered, scaled 3.4x: 64 -> 218 px -->
+  <g transform="translate(491 92) scale(3.4)">
+    <circle cx="32" cy="32" r="22.5" fill="none" stroke="#7c6dfa" stroke-width="3.6"/>
+    <path d="M32 11 Q35.2 28.8 53 32 Q35.2 35.2 32 53 Q28.8 35.2 11 32 Q28.8 28.8 32 11 Z" fill="url(#gold)"/>
+  </g>
+  <text x="600" y="400" font-size="58" font-family="Georgia, 'DejaVu Serif', serif" fill="#e8e4ff" text-anchor="middle">Center za raziskovanje zavesti</text>
+  <text x="600" y="456" font-size="25" font-family="Georgia, 'DejaVu Serif', serif" fill="#9d97c8" text-anchor="middle" opacity="0.9">Lucidne sanje, astralna projekcija, izventelesne izkušnje</text>
+  <text x="600" y="492" font-size="25" font-family="Georgia, 'DejaVu Serif', serif" fill="#9d97c8" text-anchor="middle" opacity="0.9">in dogodki za globlje razumevanje zavesti</text>
+  <rect x="520" y="530" width="160" height="3" fill="#7c6dfa" opacity="0.6" rx="1.5"/>
 </svg>

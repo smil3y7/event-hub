@@ -194,3 +194,126 @@ export const DEFAULT_EVENT_THEMES = [
   { id: 'izventelesne-izkusnje', label: 'Izventelesne izkušnje' },
   { id: 'drugo', label: 'Drugo' }
 ];
+
+// ── LIBRARY (knjižnica) HELPERS ──────────────────────────────────────────
+// Shared by api/public.js, api/admin/library.js and api/admin/subscribers.js
+// so the three can never disagree about what a valid resource looks like.
+export const RESOURCE_KINDS = ['video', 'article', 'document', 'link'];
+export const RESOURCE_JSON_FIELDS = ['tagThemes', 'eventIds'];
+
+// Only http(s) URLs are ever stored/rendered as links. Anything else
+// (javascript:, data:, file: …) returns '' — this is the XSS gate for every
+// URL an editor can type into the library.
+export function safeHttpUrl(raw, maxLen = 2000) {
+  const s = String(raw || '').trim();
+  if (!s || s.length > maxLen) return '';
+  try {
+    const u = new URL(s);
+    return (u.protocol === 'http:' || u.protocol === 'https:') ? u.toString() : '';
+  } catch { return ''; }
+}
+
+// Recognises YouTube / Vimeo URLs → { provider, id } (or null). Used both to
+// pick the "video" kind automatically and to enable click-to-load embeds.
+export function parseVideoUrl(raw) {
+  let u;
+  try { u = new URL(String(raw || '').trim()); } catch { return null; }
+  const host = u.hostname.replace(/^www\./, '').replace(/^m\./, '');
+  const ytId = /^[A-Za-z0-9_-]{11}$/;
+  if (host === 'youtu.be') {
+    const id = u.pathname.split('/')[1] || '';
+    return ytId.test(id) ? { provider: 'youtube', id } : null;
+  }
+  if (host === 'youtube.com' || host === 'youtube-nocookie.com' || host === 'music.youtube.com') {
+    const v = u.searchParams.get('v');
+    if (v && ytId.test(v)) return { provider: 'youtube', id: v };
+    const m = u.pathname.match(/^\/(?:embed|shorts|live|v)\/([A-Za-z0-9_-]{11})/);
+    if (m) return { provider: 'youtube', id: m[1] };
+    return null;
+  }
+  if (host === 'vimeo.com' || host === 'player.vimeo.com') {
+    const m = u.pathname.match(/\/(\d{6,12})(?:\/|$)/);
+    if (m) return { provider: 'vimeo', id: m[1] };
+  }
+  return null;
+}
+
+// Best-effort kind guess from a URL; the editor can always override it.
+export function detectKind(raw) {
+  if (parseVideoUrl(raw)) return 'video';
+  let u;
+  try { u = new URL(String(raw || '').trim()); } catch { return 'link'; }
+  if (/\.(pdf|docx?|odt|xlsx?|ods|pptx?|odp|rtf|txt|epub)$/i.test(u.pathname)) return 'document';
+  if (/^(docs|drive)\.google\.com$/.test(u.hostname)) return 'document';
+  return 'link';
+}
+
+// Absolute origin of the current deployment (share pages and e-mails need
+// absolute URLs — social scrapers and mail clients don't resolve relative ones).
+export function getOrigin(req) {
+  const proto = (req.headers['x-forwarded-proto'] || 'https').split(',')[0].trim();
+  return `${proto}://${req.headers.host}`;
+}
+
+// Short plain-text excerpt from Markdown, for meta descriptions / e-mails.
+export function excerpt(md, maxLen = 200) {
+  const plain = String(md || '')
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/^[#>\-*+\d.\s]+/gm, '')
+    .replace(/[*_`~]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (plain.length <= maxLen) return plain;
+  const cut = plain.substring(0, maxLen);
+  const lastSpace = cut.lastIndexOf(' ');
+  return (lastSpace > maxLen * 0.6 ? cut.substring(0, lastSpace) : cut) + '…';
+}
+
+// Turns a raw Redis hash into the clean object the API returns: real arrays
+// and booleans instead of the 'true'/'[]' strings that live in Redis.
+export function shapeResource(raw) {
+  const r = normalizeRecord(raw, RESOURCE_JSON_FIELDS);
+  return {
+    id: r.id,
+    slug: r.slug,
+    title: r.title,
+    description: r.description,
+    source: r.source === 'internal' ? 'internal' : 'external',
+    kind: RESOURCE_KINDS.includes(r.kind) ? r.kind : 'link',
+    url: r.url,
+    imageUrl: r.imageUrl,
+    videoProvider: r.videoProvider || '',
+    videoId: r.videoId || '',
+    tagType: r.tagType || '',
+    tagThemes: safeParseJsonArray(r.tagThemes),
+    eventIds: safeParseJsonArray(r.eventIds),
+    lang: r.lang || '',
+    authorName: r.authorName || '',
+    published: r.published === 'true',
+    pinned: r.pinned === 'true',
+    createdAt: r.createdAt || '',
+    updatedAt: r.updatedAt || '',
+    publishedAt: r.publishedAt || '',
+    addedBy: r.addedBy || ''
+  };
+}
+
+// Compact "which published resources belong to which event" index, stored
+// under ONE Redis key so the public events payload can show an event's
+// materials with a single extra read instead of scanning every resource.
+// Rebuilt after every library write (admin frequency, so cost is irrelevant).
+export async function rebuildLibraryIndex() {
+  try {
+    const ids = await kv.smembers('resources');
+    const recs = ids?.length ? (await pipelineHgetall(ids.map(id => `resource:${id}`))).filter(Boolean) : [];
+    const index = recs.map(shapeResource)
+      .filter(r => r.published && r.eventIds.length)
+      .map(r => ({ id: r.id, slug: r.slug, title: r.title, kind: r.kind, source: r.source, eventIds: r.eventIds }));
+    await kv.set('library_index', index);
+  } catch {
+    // Like audit logging: a hiccup here must not fail the admin's real write.
+  }
+}

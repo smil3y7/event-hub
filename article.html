@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="sl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Članek</title>
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#0a0a12">
+<link rel="stylesheet" href="/_shared.css">
+<!-- Social previews are NOT served from this page (scrapers don't run JS):
+     shared links go through /l/{slug}, which returns the real Open Graph tags
+     and then redirects here. -->
+<meta name="robots" content="index, follow">
+<script defer src="/_vercel/insights/script.js"></script>
+</head>
+<body>
+
+<nav class="site-nav">
+  <div class="site-nav-inner">
+    <a href="/" class="site-nav-logo">✦ <span id="nav-title">Events</span></a>
+    <div class="site-nav-links">
+      <a href="/" class="nav-link">Domov</a>
+      <a href="/events.html" class="nav-link">Dogodki</a>
+      <a href="/library.html" class="nav-link">Knjižnica</a>
+      <a href="/team.html" class="nav-link">Ekipa</a>
+      <a href="/admin.html" class="nav-admin" title="Admin">⬡</a>
+    </div>
+  </div>
+</nav>
+
+<div class="wrap">
+  <main class="article-wrap" id="article">
+    <div class="skel" style="height:14px;width:30%;margin-bottom:1.2rem"></div>
+    <div class="skel" style="height:40px;width:90%;margin-bottom:1rem"></div>
+    <div class="skel" style="height:14px;width:100%;margin-bottom:0.6rem"></div>
+    <div class="skel" style="height:14px;width:95%;margin-bottom:0.6rem"></div>
+    <div class="skel" style="height:14px;width:80%"></div>
+  </main>
+
+  <footer class="site-footer">
+    <p id="footer-text"></p>
+    <p style="margin-top:0.5rem; opacity:0.5">&copy; <span id="footer-year"></span></p>
+  </footer>
+</div>
+
+<button class="back-to-top" id="back-to-top" onclick="window.scrollTo({top:0,behavior:'smooth'})" aria-label="Na vrh">↑</button>
+<div id="subscribe-bar-mount"></div>
+
+<script src="/vendor/marked.min.js"></script>
+<script src="/vendor/purify.min.js"></script>
+<script src="/_shared.js"></script>
+<script>
+function formatPubDate(iso) {
+  const d = new Date(iso);
+  return isNaN(d) ? '' : d.toLocaleDateString('sl-SI', { day: 'numeric', month: 'long', year: 'numeric' });
+}
+
+function showError(msg) {
+  document.getElementById('article').innerHTML =
+    `<div class="empty-state"><div class="symbol">☽</div><p>${escapeHtml(msg)}</p><a class="back-link" href="/library.html">← Nazaj v knjižnico</a></div>`;
+}
+
+async function init() {
+  const slug = new URLSearchParams(location.search).get('s');
+  if (!slug) { showError('Manjka članek.'); return; }
+  try {
+    const { resource: r, body, events = [], settings = {}, eventTypes = [], eventThemes = [] } =
+      await fetchPublicView('article', { slug });
+    setEventTags(eventTypes, eventThemes);
+
+    // A link entry opened here by mistake → send it to the library detail view.
+    if (r.source !== 'internal') { location.replace(resourceHref(r)); return; }
+
+    const title = settings.siteTitle || 'Events';
+    document.getElementById('nav-title').textContent = title;
+    document.title = `${r.title} — ${title}`;
+    if (settings.footerText) document.getElementById('footer-text').textContent = settings.footerText;
+    setSubscribeBarNameField(settings.collectName === 'true');
+
+    const tags = [r.tagType, ...r.tagThemes].filter(Boolean);
+    const byline = [r.authorName, formatPubDate(r.publishedAt || r.createdAt)].filter(Boolean).join(' · ');
+    const linked = r.eventIds.map(id => events.find(e => e.id === id)).filter(Boolean);
+
+    document.getElementById('article').innerHTML = `
+      <a class="back-link" href="/library.html">← Knjižnica</a>
+      <h1>${escapeHtml(r.title)}</h1>
+      ${byline ? `<div class="article-byline">${escapeHtml(byline)}${r.lang ? ` · ${escapeHtml(r.lang.toUpperCase())}` : ''}</div>` : ''}
+      ${r.imageUrl ? `<img class="article-cover" src="${escapeHtml(r.imageUrl)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}
+      <div class="prose">${renderMarkdown(body)}</div>
+      ${tags.length ? `<div class="tag-pills-row" style="margin-top:2rem">${renderTagPills(tags, false)}</div>` : ''}
+      ${linked.length ? `<div class="chip-row"><span class="chip-label">Povezano z dogodkom:</span>${linked.map(ev => `<a class="event-chip" href="/events.html?id=${encodeURIComponent(ev.id)}">${escapeHtml(ev.title)}</a>`).join('')}</div>` : ''}
+      ${shareRowHtml(resourceShareUrl(r), r.title)}`;
+    initShareRows(document.getElementById('article'));
+  } catch (e) {
+    showError(e.status === 404 ? 'Tega članka ni (več).' : 'Napaka pri nalaganju.');
+  }
+}
+
+initNav();
+initBackToTop();
+initSubscribeBar();
+init();
+</script>
+</body>
+</html>

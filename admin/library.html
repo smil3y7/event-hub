@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="sl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Knjižnica — Admin</title>
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#0a0a12">
+<link rel="stylesheet" href="/_theme.css">
+<meta name="robots" content="noindex, nofollow">
+<style>
+:root { --danger: #e06060; --radius: 12px; }
+* , *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { min-height: 100vh; background: var(--bg); color: var(--text); font-family: var(--sans); }
+.wrap { max-width: 900px; margin: 0 auto; padding: 2rem 1.5rem 5rem; }
+header.top { display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; flex-wrap: wrap; margin-bottom: 1.4rem; }
+header.top h1 { font-size: 1.3rem; font-weight: 500; }
+a.back-link { color: var(--text2); font-size: 0.85rem; text-decoration: none; }
+a.back-link:hover { color: var(--accent); }
+.gate { display: flex; align-items: center; justify-content: center; min-height: 60vh; color: var(--text3); text-align: center; }
+.gate a { color: var(--accent); }
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem;
+  background: var(--accent); color: #fff; border: none; border-radius: 8px;
+  padding: 0.6rem 1.1rem; font-size: 0.85rem; font-family: var(--sans); cursor: pointer; transition: opacity 0.2s; text-decoration: none;
+}
+.btn:hover { opacity: 0.88; }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn.secondary { background: var(--bg3); border: 1px solid var(--border); color: var(--text2); }
+.btn.danger { background: transparent; border: 1px solid var(--danger); color: var(--danger); }
+.btn.small { padding: 0.4rem 0.8rem; font-size: 0.78rem; }
+
+.toolbar { display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: center; margin-bottom: 1rem; }
+.toolbar input[type=search], .toolbar select, .field input, .field select, .field textarea {
+  background: var(--bg3); border: 1px solid var(--border); border-radius: 8px; padding: 0.55rem 0.8rem;
+  color: var(--text); font-family: var(--sans); font-size: 0.88rem; outline: none; transition: border-color 0.2s;
+}
+.toolbar input[type=search] { flex: 1; min-width: 180px; }
+.toolbar input:focus, .toolbar select:focus, .field input:focus, .field select:focus, .field textarea:focus { border-color: var(--accent); }
+
+.row-item {
+  background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+  padding: 0.9rem 1.1rem; margin-bottom: 0.6rem; display: flex; gap: 1rem; align-items: center; justify-content: space-between; flex-wrap: wrap;
+}
+.row-main { min-width: 0; flex: 1 1 280px; }
+.row-title { font-size: 0.95rem; color: var(--text); overflow-wrap: anywhere; }
+.row-meta { font-size: 0.76rem; color: var(--text3); margin-top: 0.3rem; display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: center; }
+.badge { font-size: 0.68rem; letter-spacing: 0.05em; text-transform: uppercase; padding: 0.12em 0.6em; border-radius: 100px; border: 1px solid var(--border); color: var(--text3); }
+.badge.live { color: var(--accent2); border-color: rgba(196,164,74,0.4); }
+.badge.draft { color: var(--text2); }
+.row-actions { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+.empty-hint { color: var(--text3); font-size: 0.88rem; padding: 2rem 0; text-align: center; }
+
+/* ── dialogs ── */
+.overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 50; display: none;
+  align-items: flex-start; justify-content: center; padding: 4vh 1rem; overflow-y: auto;
+}
+.overlay.open { display: flex; }
+.dialog { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius); width: 100%; max-width: 760px; }
+.dialog.narrow { max-width: 520px; }
+.dialog header { display: flex; justify-content: space-between; align-items: center; padding: 1rem 1.3rem; border-bottom: 1px solid var(--border); }
+.dialog header h2 { font-size: 1.05rem; font-weight: 500; }
+.dialog .x { background: none; border: none; color: var(--text3); font-size: 1.2rem; cursor: pointer; }
+.dialog .x:hover { color: var(--text); }
+.dialog-body { padding: 1.2rem 1.3rem; }
+.dialog footer { padding: 1rem 1.3rem; border-top: 1px solid var(--border); display: flex; gap: 0.6rem; justify-content: flex-end; flex-wrap: wrap; }
+.field { margin-bottom: 1.1rem; }
+.field > label { display: block; font-size: 0.8rem; color: var(--text2); margin-bottom: 0.4rem; }
+.field input[type=text], .field input[type=url], .field input[type=date], .field select, .field textarea { width: 100%; }
+.field textarea { resize: vertical; min-height: 76px; }
+.field .hint { font-size: 0.74rem; color: var(--text3); margin-top: 0.35rem; line-height: 1.5; }
+.row2 { display: flex; gap: 1rem; flex-wrap: wrap; }
+.row2 .field { flex: 1; min-width: 180px; }
+.check { display: flex; align-items: center; gap: 0.5rem; font-size: 0.88rem; color: var(--text2); margin-bottom: 0.6rem; }
+.check input { width: auto; }
+.chips { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.chips label { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.8rem; color: var(--text2); background: var(--bg3); border: 1px solid var(--border); border-radius: 100px; padding: 0.25rem 0.75rem; cursor: pointer; }
+.chips label:has(input:checked) { border-color: var(--accent); color: var(--text); }
+.chips input { width: auto; accent-color: var(--accent); }
+.events-pick { max-height: 180px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; padding: 0.4rem 0.7rem; background: var(--bg3); }
+.events-pick label { display: flex; gap: 0.5rem; align-items: baseline; font-size: 0.84rem; color: var(--text2); padding: 0.3rem 0; cursor: pointer; }
+.events-pick input { width: auto; accent-color: var(--accent); }
+.events-pick small { color: var(--text3); margin-left: auto; white-space: nowrap; }
+.divider { height: 1px; background: var(--border); margin: 1.3rem 0; }
+
+/* markdown editor */
+.md-tabs { display: flex; gap: 0.3rem; margin-bottom: 0.5rem; }
+.md-tabs button { background: transparent; border: 1px solid transparent; color: var(--text3); padding: 0.3rem 0.8rem; border-radius: 8px; font-size: 0.8rem; cursor: pointer; font-family: var(--sans); }
+.md-tabs button.active { background: var(--card); border-color: var(--border); color: var(--accent2); }
+.md-tools { display: flex; gap: 0.3rem; flex-wrap: wrap; margin-bottom: 0.5rem; }
+.md-tools button { background: var(--bg3); border: 1px solid var(--border); color: var(--text2); border-radius: 6px; padding: 0.25rem 0.6rem; font-size: 0.8rem; cursor: pointer; font-family: var(--sans); min-width: 2rem; }
+.md-tools button:hover { border-color: var(--accent); color: var(--text); }
+#ed-body { min-height: 340px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.86rem; line-height: 1.6; }
+#md-preview { min-height: 340px; padding: 1rem 1.2rem; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; display: none; }
+.prose { font-size: 1rem; line-height: 1.75; color: var(--text2); overflow-wrap: anywhere; }
+.prose > * + * { margin-top: 1em; }
+.prose h1, .prose h2, .prose h3 { color: var(--text); font-weight: 500; margin-top: 1.5em; }
+.prose a { color: var(--accent); } .prose strong { color: var(--text); }
+.prose ul, .prose ol { padding-left: 1.4em; }
+.prose blockquote { border-left: 2px solid var(--accent); padding-left: 1em; color: var(--text3); font-style: italic; }
+.prose img { max-width: 100%; border-radius: 8px; }
+.prose code { background: var(--bg3); padding: 0.1em 0.35em; border-radius: 4px; font-size: 0.9em; }
+.prose pre { background: var(--bg3); padding: 0.9rem; border-radius: 8px; overflow-x: auto; }
+.cover-preview img { max-width: 220px; max-height: 140px; border-radius: 8px; border: 1px solid var(--border); margin-top: 0.6rem; display: block; }
+.upload-row { display: flex; gap: 0.6rem; align-items: center; margin-top: 0.5rem; flex-wrap: wrap; }
+.upload-row span { font-size: 0.76rem; color: var(--text3); }
+.mail-frame { width: 100%; height: 340px; border: 1px solid var(--border); border-radius: 8px; background: #f2f0f9; margin-top: 0.8rem; }
+
+.toast {
+  position: fixed; bottom: 1.5rem; left: 50%; transform: translateX(-50%); background: var(--card);
+  border: 1px solid var(--accent); border-radius: 8px; padding: 0.8rem 1.4rem; font-size: 0.85rem; z-index: 100;
+  opacity: 0; pointer-events: none; transition: opacity 0.25s; max-width: 90vw;
+}
+.toast.show { opacity: 1; } .toast.error { border-color: var(--danger); color: var(--danger); }
+.confirm-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 80; display: none; align-items: center; justify-content: center; padding: 1rem; }
+.confirm-overlay.open { display: flex; }
+.confirm-box { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.5rem; max-width: 420px; width: 100%; }
+.confirm-box p { font-size: 0.92rem; line-height: 1.65; margin-bottom: 1.2rem; white-space: pre-line; }
+.confirm-actions { display: flex; gap: 0.6rem; justify-content: flex-end; }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header class="top">
+    <h1>Knjižnica</h1>
+    <a class="back-link" href="/admin.html">← Nazaj v admin</a>
+  </header>
+  <div id="content"><div class="gate">Preverjam dostop…</div></div>
+</div>
+
+<!-- Editor dialog (used for both links and own articles) -->
+<div class="overlay" id="ed-overlay">
+  <div class="dialog">
+    <header><h2 id="ed-heading">Vnos</h2><button class="x" onclick="closeEditor()" aria-label="Zapri">✕</button></header>
+    <div class="dialog-body">
+      <div class="field"><label for="ed-title">Naslov</label><input type="text" id="ed-title" maxlength="140" autocomplete="off"></div>
+
+      <div id="ext-fields">
+        <div class="row2">
+          <div class="field" style="flex:2"><label for="ed-url">Povezava (URL)</label><input type="url" id="ed-url" placeholder="https://www.youtube.com/watch?v=…" autocomplete="off"><div class="hint" id="url-hint"></div></div>
+          <div class="field"><label for="ed-kind">Vrsta</label>
+            <select id="ed-kind">
+              <option value="">Samodejno</option>
+              <option value="video">Video</option><option value="article">Članek</option>
+              <option value="document">Dokument</option><option value="link">Povezava</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div id="int-fields">
+        <div class="field">
+          <label>Besedilo (Markdown)</label>
+          <div class="md-tabs"><button type="button" id="tab-write" class="active" onclick="mdTab('write')">Pisanje</button><button type="button" id="tab-preview" onclick="mdTab('preview')">Predogled</button></div>
+          <div class="md-tools" id="md-tools">
+            <button type="button" title="Krepko" onclick="mdWrap('**','**','krepko')"><b>B</b></button>
+            <button type="button" title="Poševno" onclick="mdWrap('*','*','poševno')"><i>I</i></button>
+            <button type="button" title="Naslov" onclick="mdLinePrefix('## ')">H2</button>
+            <button type="button" title="Podnaslov" onclick="mdLinePrefix('### ')">H3</button>
+            <button type="button" title="Seznam" onclick="mdLinePrefix('- ')">• Seznam</button>
+            <button type="button" title="Citat" onclick="mdLinePrefix('> ')">❝ Citat</button>
+            <button type="button" title="Povezava" onclick="mdLink()">🔗 Povezava</button>
+            <button type="button" title="Slika" onclick="document.getElementById('inline-img-file').click()">🖼 Slika</button>
+          </div>
+          <textarea id="ed-body" spellcheck="true"></textarea>
+          <div id="md-preview" class="prose"></div>
+          <div class="hint">Slike naloži prek gumba »Slika« (shranijo se na tvoj Blob, ne na tuje strežnike). Surov HTML se pred prikazom očisti.</div>
+          <input type="file" id="inline-img-file" accept="image/*" style="display:none" onchange="onInlineImage(event)">
+        </div>
+        <div class="field"><label for="ed-author">Avtor</label><input type="text" id="ed-author" maxlength="60" list="author-list" autocomplete="off"><datalist id="author-list"></datalist></div>
+      </div>
+
+      <div class="field">
+        <label for="ed-desc">Povzetek</label>
+        <textarea id="ed-desc" maxlength="600" rows="3"></textarea>
+        <div class="hint">Prikaže se na kartici, v predogledu pri deljenju na omrežjih in v e-pošti. Pri članku, če ga pustiš praznega, se vzame začetek besedila.</div>
+      </div>
+
+      <div class="field">
+        <label for="ed-image">Naslovna slika</label>
+        <input type="url" id="ed-image" placeholder="https://… (ali naloži spodaj)" autocomplete="off">
+        <div class="upload-row"><button type="button" class="btn secondary small" onclick="document.getElementById('cover-file').click()">Naloži sliko</button><span id="cover-status"></span></div>
+        <div class="cover-preview" id="cover-preview"></div>
+        <div class="hint">Uporabi se na kartici in kot slika v predogledu pri deljenju. Pri videu brez slike se v predogledu na omrežjih uporabi sličica YouTube.</div>
+        <input type="file" id="cover-file" accept="image/*" style="display:none" onchange="onCoverImage(event)">
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="field"><label for="ed-tagtype">Vrsta oznake</label><select id="ed-tagtype"></select></div>
+      <div class="field"><label>Teme</label><div class="chips" id="ed-themes"></div></div>
+      <div class="field"><label>Povezani dogodki</label><div class="events-pick" id="ed-events"></div><div class="hint">Vnos se prikaže kot »Gradivo« pri izbranih dogodkih (npr. posnetek po dogodku).</div></div>
+
+      <div class="divider"></div>
+
+      <div class="row2">
+        <div class="field"><label for="ed-lang">Jezik</label><select id="ed-lang"><option value="">—</option><option value="sl">Slovenščina</option><option value="en">English</option></select></div>
+        <div class="field"><label for="ed-date">Datum objave</label><input type="date" id="ed-date"></div>
+      </div>
+      <label class="check"><input type="checkbox" id="ed-pinned"> Pripni na vrh knjižnice</label>
+      <label class="check"><input type="checkbox" id="ed-published"> Objavljeno (javno vidno) — brez kljukice je osnutek</label>
+    </div>
+    <footer>
+      <button class="btn secondary" onclick="closeEditor()">Prekliči</button>
+      <button class="btn" id="ed-save" onclick="saveEditor()">Shrani</button>
+    </footer>
+  </div>
+</div>
+
+<!-- Announce dialog -->
+<div class="overlay" id="an-overlay">
+  <div class="dialog narrow">
+    <header><h2>Obvesti naročnike</h2><button class="x" onclick="closeAnnounce()" aria-label="Zapri">✕</button></header>
+    <div class="dialog-body">
+      <p style="font-size:0.88rem;color:var(--text2);line-height:1.6;margin-bottom:1rem" id="an-title"></p>
+      <div class="field"><label for="an-note">Uvodno sporočilo (neobvezno)</label><textarea id="an-note" maxlength="600" rows="3" placeholder="Npr. Objavili smo posnetek zadnjega predavanja …"></textarea></div>
+      <button class="btn secondary small" onclick="previewAnnounce()">Predogled e-pošte</button>
+      <div id="an-meta" style="font-size:0.8rem;color:var(--text3);margin-top:0.8rem"></div>
+      <iframe class="mail-frame" id="an-frame" sandbox style="display:none"></iframe>
+    </div>
+    <footer><button class="btn secondary" onclick="closeAnnounce()">Prekliči</button><button class="btn" id="an-send" onclick="sendAnnounce()">Pošlji</button></footer>
+  </div>
+</div>
+
+<div class="confirm-overlay" id="confirm-overlay">
+  <div class="confirm-box">
+    <p id="confirm-msg"></p>
+    <div class="confirm-actions"><button class="btn secondary" onclick="resolveConfirm(false)">Ne</button><button class="btn" id="confirm-ok" onclick="resolveConfirm(true)">Da</button></div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script src="/vendor/marked.min.js"></script>
+<script src="/vendor/purify.min.js"></script>
+<script src="/_shared.js"></script>
+<script>
+// API, escapeHtml, renderMarkdown, KIND_META come from /_shared.js
+const token = localStorage.getItem('ev_token');
+const role = localStorage.getItem('ev_role') || '';
+const isAdmin = role === 'admin' || role === 'master';
+const $ = id => document.getElementById(id);
+
+let state = { resources: [], events: [], eventTypes: [], eventThemes: [], teamMembers: [] };
+let ed = { id: null, source: 'external', dirty: false };
+let anId = null;
+let listFilter = 'all', listQuery = '';
+
+// ── helpers ──────────────────────────────────────────────────────────────
+function toast(msg, isError = false) {
+  const t = $('toast'); t.textContent = msg; t.className = 'toast show' + (isError ? ' error' : '');
+  setTimeout(() => { t.className = 'toast'; }, 3000);
+}
+let _confirmResolve = null;
+function confirmDialog(message, okLabel = 'Da') {
+  return new Promise(resolve => { $('confirm-msg').textContent = message; $('confirm-ok').textContent = okLabel; $('confirm-overlay').classList.add('open'); _confirmResolve = resolve; });
+}
+function resolveConfirm(v) { $('confirm-overlay').classList.remove('open'); if (_confirmResolve) { _confirmResolve(v); _confirmResolve = null; } }
+
+async function api(path, options = {}) {
+  const res = await fetch(`${API}${path}`, { ...options, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, ...(options.headers || {}) } });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.ok) { const e = new Error(data.error || `Napaka (${res.status})`); e.status = res.status; throw e; }
+  return data;
+}
+const shareUrlFor = slug => `${location.origin}/l/${encodeURIComponent(slug)}`;
+function fmtDate(iso) { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString('sl-SI', { day: 'numeric', month: 'short', year: 'numeric' }); }
+
+// ── list ─────────────────────────────────────────────────────────────────
+function renderShell() {
+  $('content').innerHTML = `
+    <div class="toolbar">
+      <button class="btn" onclick="openEditor('external')">+ Povezava</button>
+      <button class="btn" onclick="openEditor('internal')">+ Članek</button>
+      <input type="search" id="list-search" placeholder="Išči …" oninput="listQuery=this.value;renderList()">
+      <select onchange="listFilter=this.value;renderList()">
+        <option value="all">Vse</option><option value="published">Objavljeno</option><option value="draft">Osnutki</option>
+      </select>
+    </div>
+    <div id="list"></div>`;
+  renderList();
+}
+function renderList() {
+  const q = foldText(listQuery).trim();
+  const items = state.resources.filter(r => {
+    if (listFilter === 'published' && !r.published) return false;
+    if (listFilter === 'draft' && r.published) return false;
+    return !q || foldText(r.title + ' ' + r.description).includes(q);
+  });
+  if (!items.length) { $('list').innerHTML = `<p class="empty-hint">${state.resources.length ? 'Ni zadetkov.' : 'Knjižnica je prazna. Dodaj prvo povezavo ali članek.'}</p>`; return; }
+  $('list').innerHTML = items.map(r => {
+    const meta = KIND_META[r.kind] || KIND_META.link;
+    return `<div class="row-item">
+      <div class="row-main">
+        <div class="row-title">${meta.icon} ${escapeHtml(r.title)}</div>
+        <div class="row-meta">
+          <span class="badge ${r.published ? 'live' : 'draft'}">${r.published ? 'Objavljeno' : 'Osnutek'}</span>
+          <span class="badge">${r.source === 'internal' ? 'Naš članek' : meta.label}</span>
+          ${r.pinned ? '<span class="badge live">★ Pripeto</span>' : ''}
+          ${r.eventIds.length ? `<span class="badge">${r.eventIds.length} dogodek/ov</span>` : ''}
+          <span>${escapeHtml(fmtDate(r.updatedAt))}${r.addedBy ? ' · ' + escapeHtml(r.addedBy) : ''}</span>
+        </div>
+      </div>
+      <div class="row-actions">
+        <button class="btn secondary small" onclick="openEditor(null,'${r.id}')">Uredi</button>
+        ${r.published ? `<button class="btn secondary small" onclick="copyLink('${r.id}')">Kopiraj povezavo</button>
+          <a class="btn secondary small" href="${resourceHref(r)}" target="_blank" rel="noopener">Odpri ↗</a>` : ''}
+        ${isAdmin && r.published ? `<button class="btn secondary small" onclick="openAnnounce('${r.id}')">Obvesti naročnike</button>` : ''}
+        ${isAdmin ? `<button class="btn danger small" onclick="deleteResource('${r.id}')">Izbriši</button>` : ''}
+      </div>
+    </div>`;
+  }).join('');
+}
+async function copyLink(id) {
+  const r = state.resources.find(x => x.id === id); if (!r) return;
+  const url = shareUrlFor(r.slug);
+  try { await navigator.clipboard.writeText(url); toast('Povezava za deljenje kopirana.'); }
+  catch { window.prompt('Kopiraj povezavo:', url); }
+}
+async function deleteResource(id) {
+  const r = state.resources.find(x => x.id === id); if (!r) return;
+  if (!(await confirmDialog(`Izbrišem »${r.title}«?\nPovezave za deljenje, ki so že objavljene, nehajo delovati.`, 'Izbriši'))) return;
+  try { await api(`/admin/library?id=${encodeURIComponent(id)}`, { method: 'DELETE' }); toast('Izbrisano.'); await reload(); }
+  catch (e) { toast(e.message, true); }
+}
+async function reload() {
+  const d = await api('/admin/library');
+  state.resources = d.resources; renderList();
+}
+
+// ── editor ───────────────────────────────────────────────────────────────
+function guessKind(url) {
+  try {
+    const u = new URL(url); const h = u.hostname.replace(/^www\./, '').replace(/^m\./, '');
+    if (['youtu.be', 'youtube.com', 'youtube-nocookie.com', 'music.youtube.com', 'vimeo.com', 'player.vimeo.com'].includes(h)) return 'video';
+    if (/\.(pdf|docx?|odt|xlsx?|ods|pptx?|odp|rtf|txt|epub)$/i.test(u.pathname) || /^(docs|drive)\.google\.com$/.test(u.hostname)) return 'document';
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return '';
+    return 'link';
+  } catch { return ''; }
+}
+function updateUrlHint() {
+  const url = $('ed-url').value.trim(); const hint = $('url-hint');
+  if (!url) { hint.textContent = ''; return; }
+  const k = guessKind(url);
+  hint.textContent = k ? `Zaznano: ${KIND_META[k].label}` : 'Neveljaven naslov — mora se začeti s http:// ali https://';
+  hint.style.color = k ? '' : 'var(--danger)';
+}
+
+function fillPickers(selected) {
+  $('ed-tagtype').innerHTML = `<option value="">— brez —</option>` + state.eventTypes.map(t => `<option value="${escapeHtml(t.id)}">${escapeHtml(t.label)}</option>`).join('');
+  $('ed-themes').innerHTML = state.eventThemes.map(t => `<label><input type="checkbox" value="${escapeHtml(t.id)}"> ${escapeHtml(t.label)}</label>`).join('');
+  const evs = [...state.events].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  $('ed-events').innerHTML = evs.length ? evs.map(e => `<label><input type="checkbox" value="${escapeHtml(e.id)}"><span>${escapeHtml(e.title)}</span><small>${escapeHtml(e.date || '')}</small></label>`).join('') : '<small style="color:var(--text3)">Ni dogodkov.</small>';
+  $('author-list').innerHTML = state.teamMembers.map(m => `<option value="${escapeHtml(m.name)}">`).join('');
+}
+
+async function openEditor(source, id) {
+  let r = null, body = '';
+  if (id) {
+    try { const d = await api(`/admin/library?id=${encodeURIComponent(id)}`); r = d.resource; body = d.body; }
+    catch (e) { toast(e.message, true); return; }
+    source = r.source;
+  }
+  ed = { id: id || null, source, dirty: false };
+  fillPickers();
+  $('ed-heading').textContent = (id ? 'Uredi: ' : 'Nov: ') + (source === 'internal' ? 'članek' : 'povezava');
+  $('ext-fields').style.display = source === 'external' ? '' : 'none';
+  $('int-fields').style.display = source === 'internal' ? '' : 'none';
+
+  $('ed-title').value = r?.title || '';
+  $('ed-url').value = r?.url || '';
+  $('ed-kind').value = r && r.source === 'external' ? r.kind : '';
+  $('ed-body').value = body;
+  $('ed-author').value = r?.authorName || '';
+  $('ed-desc').value = r?.description || '';
+  $('ed-image').value = r?.imageUrl || '';
+  showCover(r?.imageUrl || '');
+  $('cover-status').textContent = '';
+  $('ed-tagtype').value = r?.tagType || '';
+  const themes = new Set(r?.tagThemes || []); document.querySelectorAll('#ed-themes input').forEach(i => { i.checked = themes.has(i.value); });
+  const evIds = new Set(r?.eventIds || []); document.querySelectorAll('#ed-events input').forEach(i => { i.checked = evIds.has(i.value); });
+  $('ed-lang').value = r?.lang || '';
+  $('ed-date').value = r?.publishedAt || '';
+  $('ed-pinned').checked = !!r?.pinned;
+  $('ed-published').checked = r ? r.published : false;
+  mdTab('write'); updateUrlHint();
+  $('ed-overlay').classList.add('open'); document.body.style.overflow = 'hidden';
+  $('ed-title').focus();
+}
+async function closeEditor(force = false) {
+  if (!force && ed.dirty && !(await confirmDialog('Zavržem neshranjene spremembe?', 'Zavrži'))) return;
+  $('ed-overlay').classList.remove('open'); document.body.style.overflow = ''; ed.dirty = false;
+}
+$('ed-overlay').addEventListener('input', () => { ed.dirty = true; });
+$('ed-overlay').addEventListener('change', () => { ed.dirty = true; });
+$('ed-url').addEventListener('input', updateUrlHint);
+$('ed-image').addEventListener('input', () => showCover($('ed-image').value.trim()));
+function showCover(url) { $('cover-preview').innerHTML = url ? `<img src="${escapeHtml(url)}" alt="" referrerpolicy="no-referrer" onerror="this.style.display='none'">` : ''; }
+
+async function saveEditor() {
+  const payload = {
+    id: ed.id || undefined,
+    source: ed.source,
+    title: $('ed-title').value.trim(),
+    description: $('ed-desc').value.trim(),
+    imageUrl: $('ed-image').value.trim(),
+    tagType: $('ed-tagtype').value,
+    tagThemes: [...document.querySelectorAll('#ed-themes input:checked')].map(i => i.value),
+    eventIds: [...document.querySelectorAll('#ed-events input:checked')].map(i => i.value),
+    lang: $('ed-lang').value,
+    publishedAt: $('ed-date').value || undefined,
+    pinned: $('ed-pinned').checked,
+    published: $('ed-published').checked
+  };
+  if (!payload.title) { toast('Naslov je obvezen.', true); $('ed-title').focus(); return; }
+  if (ed.source === 'external') {
+    payload.url = $('ed-url').value.trim(); payload.kind = $('ed-kind').value;
+    if (!guessKind(payload.url)) { toast('Neveljaven URL.', true); $('ed-url').focus(); return; }
+  } else {
+    payload.body = $('ed-body').value; payload.authorName = $('ed-author').value.trim();
+  }
+  const btn = $('ed-save'); btn.disabled = true;
+  try {
+    const d = await api('/admin/library', { method: 'POST', body: JSON.stringify(payload) });
+    await closeEditor(true);
+    await reload();
+    toast(payload.published ? 'Shranjeno in objavljeno.' : 'Shranjeno kot osnutek.');
+  } catch (e) { toast(e.message, true); }
+  finally { btn.disabled = false; }
+}
+
+// ── markdown editor ──────────────────────────────────────────────────────
+function mdTab(which) {
+  const preview = which === 'preview';
+  $('tab-write').classList.toggle('active', !preview); $('tab-preview').classList.toggle('active', preview);
+  $('ed-body').style.display = preview ? 'none' : ''; $('md-tools').style.display = preview ? 'none' : '';
+  $('md-preview').style.display = preview ? 'block' : 'none';
+  if (preview) $('md-preview').innerHTML = renderMarkdown($('ed-body').value) || '<p style="color:var(--text3)">Ni besedila.</p>';
+}
+function mdWrap(before, after, placeholder) {
+  const ta = $('ed-body'); const s = ta.selectionStart, e = ta.selectionEnd;
+  const sel = ta.value.slice(s, e) || placeholder;
+  ta.setRangeText(before + sel + after, s, e, 'end');
+  ta.focus(); ta.setSelectionRange(s + before.length, s + before.length + sel.length); ed.dirty = true;
+}
+function mdLinePrefix(prefix) {
+  const ta = $('ed-body'); const v = ta.value;
+  const start = v.lastIndexOf('\n', ta.selectionStart - 1) + 1;
+  ta.setRangeText(prefix, start, start, 'end'); ta.focus(); ed.dirty = true;
+}
+function mdLink() {
+  const url = window.prompt('Naslov povezave (https://…):', 'https://'); if (!url) return;
+  mdWrap('[', `](${url})`, 'besedilo povezave');
+}
+async function uploadImage(file, maxDim) {
+  if (file.size > 10 * 1024 * 1024) throw new Error('Slika je prevelika (največ 10 MB pred obdelavo).');
+  const blob = await resizeImageFile(file, maxDim, 0.82);
+  const res = await fetch(`${API}/admin/upload-image`, { method: 'POST', headers: { 'Content-Type': 'image/jpeg', Authorization: `Bearer ${token}` }, body: blob });
+  const data = await res.json().catch(() => ({}));
+  if (!data.ok) throw new Error(data.error || 'Nalaganje ni uspelo.');
+  return data.url;
+}
+async function onCoverImage(e) {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  $('cover-status').textContent = 'Nalagam …';
+  try { const url = await uploadImage(f, 1600); $('ed-image').value = url; showCover(url); $('cover-status').textContent = '✓ Naloženo'; ed.dirty = true; }
+  catch (err) { $('cover-status').textContent = ''; toast(err.message, true); }
+}
+async function onInlineImage(e) {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  toast('Nalagam sliko …');
+  try { const url = await uploadImage(f, 1400); const alt = window.prompt('Opis slike (za slepe in slabovidne):', '') || ''; mdWrap(`![${alt.replace(/[\[\]]/g, '')}](${url})`, '', ''); }
+  catch (err) { toast(err.message, true); }
+}
+function resizeImageFile(file, maxDim = 1600, quality = 0.82) {
+  return new Promise((resolve, reject) => {
+    const img = new Image(); const reader = new FileReader();
+    reader.onload = ev => { img.src = ev.target.result; };
+    reader.onerror = reject;
+    img.onload = () => {
+      let { width, height } = img;
+      if (width > maxDim || height > maxDim) {
+        if (width >= height) { height = Math.round(height * (maxDim / width)); width = maxDim; }
+        else { width = Math.round(width * (maxDim / height)); height = maxDim; }
+      }
+      const canvas = document.createElement('canvas'); canvas.width = width; canvas.height = height;
+      canvas.getContext('2d').drawImage(img, 0, 0, width, height);
+      canvas.toBlob(b => b ? resolve(b) : reject(new Error('Pretvorba slike ni uspela')), 'image/jpeg', quality);
+    };
+    img.onerror = () => reject(new Error('Slike ni bilo mogoče prebrati'));
+    reader.readAsDataURL(file);
+  });
+}
+
+// ── announce to subscribers (admin/master) ───────────────────────────────
+function openAnnounce(id) {
+  const r = state.resources.find(x => x.id === id); if (!r) return;
+  anId = id; $('an-title').textContent = `»${r.title}« — obvestilo bo šlo vsem naročnikom na e-novice (BCC).`;
+  $('an-note').value = ''; $('an-meta').textContent = ''; $('an-frame').style.display = 'none';
+  $('an-overlay').classList.add('open');
+}
+function closeAnnounce() { $('an-overlay').classList.remove('open'); anId = null; }
+async function announceCall(dryRun) {
+  return api('/admin/subscribers?action=send-resource', { method: 'POST', body: JSON.stringify({ resourceId: anId, note: $('an-note').value, dryRun }) });
+}
+function plural(n) { return n === 1 ? 'naročnik' : n < 5 ? 'naročniki' : 'naročnikov'; }
+async function previewAnnounce() {
+  try {
+    const d = await announceCall(true);
+    $('an-meta').innerHTML = `<strong>Zadeva:</strong> ${escapeHtml(d.subject)}<br><strong>Prejemniki:</strong> ${d.recipientCount} ${plural(d.recipientCount)}`;
+    $('an-frame').srcdoc = d.html; $('an-frame').style.display = 'block';
+  } catch (e) { toast(e.message, true); }
+}
+async function sendAnnounce() {
+  const btn = $('an-send'); btn.disabled = true;
+  try {
+    const d = await announceCall(true);
+    if (!(await confirmDialog(`Pošljem obvestilo ${d.recipientCount} ${d.recipientCount === 1 ? 'naročniku' : 'naročnikom'}?\nTega ni mogoče preklicati.`, 'Pošlji'))) return;
+    const sent = await announceCall(false);
+    toast(`Poslano: ${sent.sent} ${plural(sent.sent)}.`); closeAnnounce();
+  } catch (e) { toast(e.message, true); }
+  finally { btn.disabled = false; }
+}
+
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  if ($('confirm-overlay').classList.contains('open')) resolveConfirm(false);
+  else if ($('an-overlay').classList.contains('open')) closeAnnounce();
+  else if ($('ed-overlay').classList.contains('open')) closeEditor();
+});
+
+// ── init ─────────────────────────────────────────────────────────────────
+async function init() {
+  if (!token) { $('content').innerHTML = '<div class="gate"><span>Nisi prijavljen/a. <a href="/admin.html">Pojdi na prijavo →</a></span></div>'; return; }
+  try {
+    const [lib, evs, set] = await Promise.all([api('/admin/library'), api('/admin/events'), api('/admin/settings')]);
+    state = { resources: lib.resources, events: evs.events, eventTypes: set.eventTypes, eventThemes: set.eventThemes, teamMembers: set.teamMembers };
+    setEventTags(set.eventTypes, set.eventThemes);
+    renderShell();
+  } catch (e) {
+    $('content').innerHTML = `<div class="gate"><span>${e.status === 401 ? 'Seja je potekla. <a href="/admin.html">Prijavi se znova →</a>' : escapeHtml(e.message)}</span></div>`;
+  }
+}
+init();
+</script>
+</body>
+</html>

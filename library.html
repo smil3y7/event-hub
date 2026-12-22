@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="sl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Knjižnica</title>
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#0a0a12">
+<link rel="stylesheet" href="/_shared.css">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Knjižnica">
+<meta property="og:description" content="Posnetki, članki in gradivo.">
+<meta property="og:image" content="/og-image.png">
+<meta property="og:url" content="">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Knjižnica">
+<meta name="twitter:image" content="/og-image.png">
+<script defer src="/_vercel/insights/script.js"></script>
+<style>
+/* Tag filter bar (same look as events.html) */
+.tag-filter-bar {
+  max-width: 1100px; margin: 1.5rem auto 0; padding: 0 1.5rem;
+  display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center;
+}
+.tag-filter-bar .label {
+  font-family: var(--sans); font-size: 0.75rem; color: var(--text3);
+  text-transform: uppercase; letter-spacing: 0.06em; margin-right: 0.4rem; white-space: nowrap;
+}
+.tag-filter-separator { width: 1px; height: 18px; background: var(--border); margin: 0 0.4rem; display: inline-block; flex-shrink: 0; }
+.lib-card .card-body { padding: 1.1rem 1.25rem 1.25rem; }
+.lib-card .lib-top { display: flex; align-items: center; gap: 0.6rem; }
+.modal-box.wide { max-width: 720px; }
+</style>
+</head>
+<body>
+
+<nav class="site-nav">
+  <div class="site-nav-inner">
+    <a href="/" class="site-nav-logo">✦ <span id="nav-title">Events</span></a>
+    <div class="site-nav-links">
+      <a href="/" class="nav-link">Domov</a>
+      <a href="/events.html" class="nav-link">Dogodki</a>
+      <a href="/library.html" class="nav-link">Knjižnica</a>
+      <a href="/team.html" class="nav-link">Ekipa</a>
+      <a href="/admin.html" class="nav-admin" title="Admin">⬡</a>
+    </div>
+  </div>
+</nav>
+
+<div class="wrap">
+  <header class="site-header">
+    <span class="header-star">✦ ✦ ✦</span>
+    <h1>Knjižnica</h1>
+    <p>Posnetki, članki in gradivo</p>
+  </header>
+
+  <div class="lib-search-wrap" id="search-wrap" style="display:none">
+    <input type="search" class="lib-search" id="search" placeholder="Išči po knjižnici …" autocomplete="off" aria-label="Iskanje">
+  </div>
+
+  <div id="filter-tabs-wrap" style="display:none">
+    <div class="filter-tabs" id="filter-tabs"></div>
+  </div>
+
+  <div class="tag-filter-bar" id="tag-filter-bar" style="display:none">
+    <span class="label">Vrsta</span>
+    <div id="type-filters" style="display:flex; flex-wrap:wrap; gap:0.4rem"></div>
+    <div class="tag-filter-separator" style="margin:0 0.8rem"></div>
+    <span class="label">Teme</span>
+    <div id="theme-filters" style="display:flex; flex-wrap:wrap; gap:0.4rem"></div>
+    <button type="button" id="clear-filters-btn" class="tag-pill clickable" style="display:none; margin-left:0.6rem" onclick="clearTagFilters()">✕ Počisti filtre</button>
+  </div>
+
+  <div id="skeleton-wrap">
+    <div class="events-grid">
+      <div class="skeleton-card"><div class="skeleton-img skel"></div><div class="skeleton-body"><div class="skel" style="height:12px;width:40%;margin-bottom:10px"></div><div class="skel" style="height:18px;width:85%"></div></div></div>
+      <div class="skeleton-card"><div class="skeleton-img skel"></div><div class="skeleton-body"><div class="skel" style="height:12px;width:40%;margin-bottom:10px"></div><div class="skel" style="height:18px;width:85%"></div></div></div>
+      <div class="skeleton-card"><div class="skeleton-img skel"></div><div class="skeleton-body"><div class="skel" style="height:12px;width:40%;margin-bottom:10px"></div><div class="skel" style="height:18px;width:85%"></div></div></div>
+    </div>
+  </div>
+
+  <main id="main"></main>
+
+  <footer class="site-footer">
+    <p id="footer-text"></p>
+    <p style="margin-top:0.5rem; opacity:0.5">&copy; <span id="footer-year"></span></p>
+  </footer>
+</div>
+
+<button class="back-to-top" id="back-to-top" onclick="window.scrollTo({top:0,behavior:'smooth'})" aria-label="Na vrh">↑</button>
+
+<div id="subscribe-bar-mount"></div>
+
+<script src="/_shared.js"></script>
+<script>
+const PAGE_SIZE = 12;
+let allResources = [];
+let resBySlug = {};
+let eventsById = {};
+let kindFilter = 'all';
+let searchQuery = '';
+let activeTagType = null;
+let activeTagThemes = new Set();
+let visibleCount = PAGE_SIZE;
+
+// ── Filtering ────────────────────────────────────────────────────────────
+function haystack(r) {
+  const tags = [r.tagType, ...r.tagThemes].filter(Boolean).map(tagLabel).join(' ');
+  return foldText([r.title, r.description, r.authorName, tags, hostOf(r.url)].join(' '));
+}
+function getFiltered() {
+  const q = foldText(searchQuery).trim();
+  return allResources.filter(r => {
+    if (kindFilter !== 'all' && r.kind !== kindFilter) return false;
+    if (activeTagType && r.tagType !== activeTagType) return false;
+    if (activeTagThemes.size && ![...activeTagThemes].every(t => r.tagThemes.includes(t))) return false;
+    if (q && !q.split(/\s+/).every(w => r._hay.includes(w))) return false;
+    return true;
+  });
+}
+
+function buildKindTabs() {
+  const counts = {};
+  allResources.forEach(r => { counts[r.kind] = (counts[r.kind] || 0) + 1; });
+  const kinds = Object.keys(KIND_META).filter(k => counts[k]);
+  const wrap = document.getElementById('filter-tabs-wrap');
+  if (kinds.length < 2) { wrap.style.display = 'none'; return; }
+  document.getElementById('filter-tabs').innerHTML =
+    `<button class="filter-tab active" data-filter="all" onclick="setKind('all')">Vse</button>` +
+    kinds.map(k => `<button class="filter-tab" data-filter="${k}" onclick="setKind('${k}')">${KIND_META[k].plural}</button>`).join('');
+  wrap.style.display = '';
+}
+function setKind(k) {
+  kindFilter = k; visibleCount = PAGE_SIZE;
+  document.querySelectorAll('.filter-tab').forEach(t => t.classList.toggle('active', t.dataset.filter === k));
+  renderMain();
+}
+
+function buildTagFilters() {
+  const usedTypes = new Set(allResources.map(r => r.tagType).filter(Boolean));
+  const usedThemes = new Set(allResources.flatMap(r => r.tagThemes));
+  if (!usedTypes.size && !usedThemes.size) return;
+  document.getElementById('tag-filter-bar').style.display = '';
+  document.getElementById('type-filters').innerHTML = [...usedTypes].map(id =>
+    `<button class="tag-pill clickable type" data-id="${escapeHtml(id)}" onclick="toggleTypeFilter(this.dataset.id)">${escapeHtml(tagLabel(id))}</button>`).join('');
+  document.getElementById('theme-filters').innerHTML = [...usedThemes].map(id =>
+    `<button class="tag-pill clickable theme" data-id="${escapeHtml(id)}" onclick="toggleThemeFilter(this.dataset.id)">${escapeHtml(tagLabel(id))}</button>`).join('');
+}
+function toggleTypeFilter(id) {
+  activeTagType = activeTagType === id ? null : id; visibleCount = PAGE_SIZE;
+  document.querySelectorAll('#type-filters .tag-pill').forEach(el => el.classList.toggle('active', el.dataset.id === activeTagType));
+  updateClearBtn(); renderMain();
+}
+function toggleThemeFilter(id) {
+  activeTagThemes.has(id) ? activeTagThemes.delete(id) : activeTagThemes.add(id); visibleCount = PAGE_SIZE;
+  document.querySelectorAll('#theme-filters .tag-pill').forEach(el => el.classList.toggle('active', activeTagThemes.has(el.dataset.id)));
+  updateClearBtn(); renderMain();
+}
+function clearTagFilters() {
+  activeTagType = null; activeTagThemes.clear(); visibleCount = PAGE_SIZE;
+  document.querySelectorAll('#tag-filter-bar .tag-pill').forEach(el => el.classList.remove('active'));
+  updateClearBtn(); renderMain();
+}
+function updateClearBtn() {
+  document.getElementById('clear-filters-btn').style.display = (activeTagType || activeTagThemes.size) ? '' : 'none';
+}
+
+// ── Cards ────────────────────────────────────────────────────────────────
+function cardHtml(r) {
+  const meta = KIND_META[r.kind] || KIND_META.link;
+  const tags = [r.tagType, ...r.tagThemes].filter(Boolean);
+  const media = r.imageUrl
+    ? `<img src="${escapeHtml(r.imageUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : '';
+  const inner = `
+    <div class="lib-media"><div class="lib-glyph">${meta.icon}</div>${media}</div>
+    <div class="card-body">
+      <div class="lib-top"><span class="kind-badge">${meta.icon} ${meta.label}</span>${r.lang ? `<span class="lang-badge">${escapeHtml(r.lang.toUpperCase())}</span>` : ''}</div>
+      <h3>${escapeHtml(r.title)}</h3>
+      ${r.description ? `<p class="card-desc">${escapeHtml(r.description)}</p>` : ''}
+      ${tags.length ? `<div class="tag-pills-row">${renderTagPills(tags, false)}</div>` : ''}
+      ${r.source === 'external' && r.url ? `<div class="lib-host">${escapeHtml(hostOf(r.url))}</div>` : ''}
+    </div>`;
+  const cls = 'lib-card' + (r.pinned ? ' pinned' : '');
+  return r.source === 'internal'
+    ? `<a class="${cls}" href="${resourceHref(r)}">${inner}</a>`
+    : `<article class="${cls}" tabindex="0" role="button" data-open="${escapeHtml(r.slug)}">${inner}</article>`;
+}
+
+function renderMain() {
+  const main = document.getElementById('main');
+  const filtered = getFiltered();
+  if (!allResources.length) {
+    main.innerHTML = `<div class="empty-state"><div class="symbol">☽</div><p>Knjižnica je za zdaj prazna.</p></div>`;
+    return;
+  }
+  if (!filtered.length) {
+    main.innerHTML = `<div class="empty-state"><div class="symbol">☽</div><p>Ni zadetkov za ta iskalni niz ali filter.</p></div>`;
+    return;
+  }
+  const slice = filtered.slice(0, visibleCount);
+  main.innerHTML = `<div class="events-grid">${slice.map(cardHtml).join('')}</div>`;
+  if (filtered.length > visibleCount) {
+    const wrap = document.createElement('div');
+    wrap.className = 'load-more-wrap';
+    wrap.innerHTML = `<button class="load-more-btn" onclick="visibleCount += PAGE_SIZE; renderMain()">Prikaži več (${filtered.length - visibleCount} preostankov)</button>`;
+    main.appendChild(wrap);
+  }
+}
+
+document.getElementById('main').addEventListener('click', e => {
+  const card = e.target.closest('[data-open]');
+  if (card) openItem(card.dataset.open);
+});
+document.getElementById('main').addEventListener('keydown', e => {
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  const card = e.target.closest('[data-open]');
+  if (card) { e.preventDefault(); openItem(card.dataset.open); }
+});
+
+// ── Detail modal (external entries) ───────────────────────────────────────
+function openItem(slug, push = true) {
+  const r = resBySlug[slug];
+  if (!r) return;
+  if (r.source === 'internal') { location.href = resourceHref(r); return; }
+  const meta = KIND_META[r.kind] || KIND_META.link;
+  const tags = [r.tagType, ...r.tagThemes].filter(Boolean);
+  const evs = r.eventIds.map(id => eventsById[id]).filter(Boolean);
+  const video = videoFacadeHtml(r);
+
+  document.getElementById('modal-content').innerHTML = `
+    <div class="lib-top" style="display:flex;align-items:center;gap:0.6rem;margin-top:0.2rem">
+      <span class="kind-badge">${meta.icon} ${meta.label}</span>${r.lang ? `<span class="lang-badge">${escapeHtml(r.lang.toUpperCase())}</span>` : ''}
+    </div>
+    <h2>${escapeHtml(r.title)}</h2>
+    ${video ? `<div style="margin-bottom:1.2rem">${video}</div>` : (r.imageUrl ? `<img class="event-image" src="${escapeHtml(r.imageUrl)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()" style="margin-bottom:1.2rem">` : '')}
+    ${r.description ? `<p>${escapeHtml(r.description)}</p>` : ''}
+    ${tags.length ? `<div class="tag-pills-row">${renderTagPills(tags, false)}</div>` : ''}
+    ${evs.length ? `<div class="chip-row"><span class="chip-label">Iz dogodka:</span>${evs.map(ev => `<a class="event-chip" href="/events.html?id=${encodeURIComponent(ev.id)}">${escapeHtml(ev.title)}</a>`).join('')}</div>` : ''}
+    <div class="modal-action-row">
+      <a class="modal-action-btn" href="${escapeHtml(r.url)}" target="_blank" rel="noopener noreferrer">Odpri vir ↗ <span style="opacity:0.6;margin-left:0.4rem">${escapeHtml(hostOf(r.url))}</span></a>
+    </div>
+    ${shareRowHtml(resourceShareUrl(r), r.title)}`;
+  initShareRows(document.getElementById('modal-content'));
+  document.getElementById('modal-overlay').classList.add('open');
+  document.body.style.overflow = 'hidden';
+
+  if (push) {
+    const url = new URL(window.location.href);
+    url.searchParams.set('item', slug);
+    history.pushState({ item: slug }, '', url);
+  }
+}
+function closeModal(push = true) {
+  document.getElementById('modal-overlay').classList.remove('open');
+  document.body.style.overflow = '';
+  document.getElementById('modal-content').innerHTML = ''; // also stops any playing video
+  if (push && new URLSearchParams(location.search).get('item')) {
+    const url = new URL(window.location.href);
+    url.searchParams.delete('item');
+    history.pushState({}, '', url);
+  }
+}
+window.addEventListener('popstate', () => {
+  const slug = new URLSearchParams(location.search).get('item');
+  if (slug && resBySlug[slug]) openItem(slug, false); else closeModal(false);
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+
+// ── Search ───────────────────────────────────────────────────────────────
+let searchTimer;
+document.getElementById('search').addEventListener('input', e => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => { searchQuery = e.target.value; visibleCount = PAGE_SIZE; renderMain(); }, 150);
+});
+
+// ── Init ─────────────────────────────────────────────────────────────────
+async function init() {
+  try {
+    const data = await fetchPublicView('library');
+    const { resources = [], events = [], settings = {}, eventTypes = [], eventThemes = [] } = data;
+    setEventTags(eventTypes, eventThemes);
+
+    const title = settings.siteTitle || 'Events';
+    document.getElementById('nav-title').textContent = title;
+    document.title = `Knjižnica — ${title}`;
+    if (settings.footerText) document.getElementById('footer-text').textContent = settings.footerText;
+    setSubscribeBarNameField(settings.collectName === 'true');
+
+    allResources = resources.map(r => ({ ...r, _hay: '' }));
+    allResources.forEach(r => { r._hay = haystack(r); resBySlug[r.slug] = r; });
+    events.forEach(ev => { eventsById[ev.id] = ev; });
+
+    document.getElementById('skeleton-wrap')?.remove();
+    if (allResources.length) document.getElementById('search-wrap').style.display = '';
+    buildKindTabs();
+    buildTagFilters();
+    renderMain();
+
+    const item = new URLSearchParams(location.search).get('item');
+    if (item && resBySlug[item]) openItem(item, false);
+  } catch (e) {
+    document.getElementById('skeleton-wrap')?.remove();
+    document.getElementById('main').innerHTML = `<div class="empty-state"><div class="symbol">!</div><p>Napaka pri nalaganju.</p></div>`;
+  }
+}
+
+initNav();
+initBackToTop();
+initSubscribeBar();
+init();
+</script>
+
+<div class="modal-overlay" id="modal-overlay" onclick="if(event.target===this)closeModal()">
+  <div class="modal-box wide">
+    <button class="modal-close" onclick="closeModal()" aria-label="Zapri">✕</button>
+    <div class="modal-content" id="modal-content"></div>
+  </div>
+</div>
+</body>
+</html>

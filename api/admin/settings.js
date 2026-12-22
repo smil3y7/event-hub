@@ -1,4 +1,5 @@
-// api/admin/settings.js
+// api/admin/settings.js — site settings, team members, tags, and (GET ?action=audit)
+// the read-only audit log that used to live in api/admin/audit.js.
 import { kv } from '../_kv.js';
 import { cors, verifyJWT, ok, err, normalizeRecord, safeParseJsonArray, slugify, logAudit, DEFAULT_EVENT_TYPES, DEFAULT_EVENT_THEMES } from '../_lib.js';
 import { randomUUID } from 'crypto';
@@ -25,6 +26,21 @@ export default async function handler(req, res) {
   // just one editor's own content — reserved for admin/master. Team member
   // management stays open to everyone (that's ordinary content work).
   const isAdmin = caller.role === 'admin' || caller.role === 'master';
+
+  // ── GET ?action=audit — audit log (admin/master only) ────────────────────
+  // Deliberately admin/master only: editor's own actions ARE logged (so
+  // nothing is lost), they just can't browse the log themselves — same
+  // reasoning as subscribers being off-limits.
+  if (req.method === 'GET' && req.query?.action === 'audit') {
+    if (!isAdmin) return err(res, 'Forbidden', 403);
+    const limit = Math.min(parseInt(req.query?.limit, 10) || 50, 500);
+    const rawLog = await kv.lrange('audit_log', 0, limit - 1);
+    const entries = (rawLog || []).map(r => {
+      if (typeof r === 'object') return r; // Upstash may auto-deserialize
+      try { return JSON.parse(r); } catch { return null; }
+    }).filter(Boolean);
+    return ok(res, { entries });
+  }
 
   // ── GET ─────────────────────────────────────────────────────────────────
   if (req.method === 'GET') {

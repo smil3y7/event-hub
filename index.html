@@ -4,19 +4,22 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Events</title>
-<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#0a0a12">
 <link rel="stylesheet" href="/_shared.css">
 <!-- Open Graph — change og:image to a real JPG/PNG URL for best social sharing -->
-<!-- To update: replace /og-image.svg with your image URL in the line below -->
+<!-- To update: replace /og-image.png with your image URL in the line below -->
 <meta property="og:type" content="website">
 <meta property="og:title" content="Events">
 <meta property="og:description" content="">
-<meta property="og:image" content="/og-image.svg">
+<meta property="og:image" content="/og-image.png">
 <meta property="og:url" content="">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Events">
 <meta name="twitter:description" content="">
-<meta name="twitter:image" content="/og-image.svg">
+<meta name="twitter:image" content="/og-image.png">
 <script defer src="/_vercel/insights/script.js"></script>
 <style>
 /* ── INDEX-SPECIFIC: CTA section ── */
@@ -51,6 +54,7 @@
     <div class="site-nav-links">
       <a href="/" class="nav-link">Domov</a>
       <a href="/events.html" class="nav-link">Dogodki</a>
+      <a href="/library.html" class="nav-link">Knjižnica</a>
       <a href="/team.html" class="nav-link">Ekipa</a>
       <a href="/admin.html" class="nav-admin" title="Admin">⬡</a>
     </div>
@@ -146,6 +150,7 @@ function eventHtml(ev, idx) {
       <p class="desc-preview" id="${descId}">${isLong ? preview : (ev.description || '')}</p>
       ${isLong ? `<div class="collapsible-body" id="${descFull}"><p class="desc-full">${ev.description}</p></div>` : ''}
       ${speakerListHtml(speakers)}
+      ${renderEventMaterials(ev.id)}
       <div class="modal-action-row">
         ${isLong ? `<button class="modal-action-btn" onclick="toggleDesc(this,'${descId}','${descFull}')"><span class="btn-label">Prikaži več</span></button>` : ''}
         ${ev.locationUrl ? `<a class="modal-action-btn" href="${escapeHtml(ev.locationUrl)}" target="_blank" rel="noopener">${ev.isOnline === 'true' ? 'Pridruži se' : 'Odpri lokacijo'}</a>` : ''}

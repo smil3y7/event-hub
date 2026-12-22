@@ -4,6 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Dnevnik dejanj — Admin</title>
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#0a0a12">
 <link rel="stylesheet" href="/_theme.css">
 <meta name="robots" content="noindex, nofollow">
 <style>
@@ -65,7 +69,12 @@ const ACTION_LABELS = {
   'member.update': 'je posodobil/a člana ekipe',
   'member.delete': 'je izbrisal/a člana ekipe',
   'user.add': 'je dodal/a uporabnika',
-  'user.delete': 'je izbrisal/a uporabnika'
+  'user.delete': 'je izbrisal/a uporabnika',
+  'invite.send': 'je poslal/a vabilo naročnikom',
+  'library.create': 'je dodal/a v knjižnico',
+  'library.update': 'je posodobil/a vnos v knjižnici',
+  'library.delete': 'je izbrisal/a vnos iz knjižnice',
+  'library.send': 'je obvestil/a naročnike o vnosu'
 };
 
 function formatWhen(iso) {
@@ -78,7 +87,7 @@ function formatWhen(iso) {
 async function loadAudit() {
   const el = document.getElementById('content');
   try {
-    const res = await fetch(`${API}/admin/audit?limit=${limit}`, {
+    const res = await fetch(`${API}/admin/settings?action=audit&limit=${limit}`, {
       headers: { Authorization: `Bearer ${token}` }
     });
     if (res.status === 401 || res.status === 403) {

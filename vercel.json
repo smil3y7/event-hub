@@ -3,27 +3,80 @@
     {
       "source": "/api/(.*)",
       "headers": [
-        { "key": "Access-Control-Allow-Origin", "value": "*" },
-        { "key": "Access-Control-Allow-Methods", "value": "GET,POST,PUT,DELETE,OPTIONS" },
-        { "key": "Access-Control-Allow-Headers", "value": "Content-Type,Authorization" }
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "*"
+        },
+        {
+          "key": "Access-Control-Allow-Methods",
+          "value": "GET,POST,PUT,DELETE,OPTIONS"
+        },
+        {
+          "key": "Access-Control-Allow-Headers",
+          "value": "Content-Type,Authorization"
+        }
       ]
     },
     {
       "source": "/_shared.css",
-      "headers": [{ "key": "Content-Type", "value": "text/css" }]
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "text/css"
+        }
+      ]
     },
     {
       "source": "/_theme.css",
-      "headers": [{ "key": "Content-Type", "value": "text/css" }]
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "text/css"
+        }
+      ]
     },
     {
       "source": "/_shared.js",
-      "headers": [{ "key": "Content-Type", "value": "application/javascript" }]
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/javascript"
+        }
+      ]
     }
   ],
   "rewrites": [
-    { "source": "/events", "destination": "/events.html" },
-    { "source": "/team", "destination": "/team.html" },
-    { "source": "/unsubscribe", "destination": "/unsubscribe.html" }
+    {
+      "source": "/events",
+      "destination": "/events.html"
+    },
+    {
+      "source": "/team",
+      "destination": "/team.html"
+    },
+    {
+      "source": "/library",
+      "destination": "/library.html"
+    },
+    {
+      "source": "/article",
+      "destination": "/article.html"
+    },
+    {
+      "source": "/unsubscribe",
+      "destination": "/unsubscribe.html"
+    },
+    {
+      "source": "/l/:slug",
+      "destination": "/api/public?view=share&slug=:slug"
+    },
+    {
+      "source": "/api/events",
+      "destination": "/api/public"
+    },
+    {
+      "source": "/api/setup",
+      "destination": "/api/auth?action=setup"
+    }
   ]
 }

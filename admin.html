@@ -4,6 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Admin</title>
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#0a0a12">
 <link rel="stylesheet" href="/_theme.css">
 <script defer src="/_vercel/insights/script.js"></script>
 <style>
@@ -361,6 +365,7 @@ main.content { max-width: 900px; margin: 0 auto; padding: 2rem 1.5rem; }
   <nav class="tabs">
     <button class="active" data-tab="dashboard" onclick="switchTab('dashboard')">Pregled</button>
     <button data-tab="events" onclick="switchTab('events')">Dogodki</button>
+    <button onclick="location.href='/admin/library.html'">Knjižnica ↗</button>
     <button id="subscribers-tab-btn" data-tab="subscribers" onclick="switchTab('subscribers')">Naročniki</button>
     <button data-tab="settings" onclick="switchTab('settings')">Nastavitve</button>
     <button data-tab="account" onclick="switchTab('account')">Račun</button>

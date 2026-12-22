@@ -1,3 +1,16 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <text y="26" font-size="26" font-family="Georgia, serif" fill="#7c6dfa">✦</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="46%" r="62%">
+      <stop offset="0" stop-color="#2d2460"/>
+      <stop offset="0.65" stop-color="#14122b"/>
+      <stop offset="1" stop-color="#0a0a12"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f6dd86"/>
+      <stop offset="1" stop-color="#c4a44a"/>
+    </linearGradient>
+  </defs>
+  <rect x="1.5" y="1.5" width="61" height="61" rx="15" fill="url(#bg)" stroke="#7c6dfa" stroke-width="2"/>
+  <circle cx="32" cy="32" r="22.5" fill="none" stroke="#7c6dfa" stroke-width="3.6"/>
+  <path d="M32 11 Q35.2 28.8 53 32 Q35.2 35.2 32 53 Q28.8 35.2 11 32 Q28.8 28.8 32 11 Z" fill="url(#gold)"/>
 </svg>

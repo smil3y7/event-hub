@@ -1,9 +1,9 @@
 // api/admin/subscribers.js — merged subscriber list + CSV export + send-invite
 // Routed by ?format= (default: json list, ?format=csv: file download) for GET,
-// and ?action=send-invite for POST — all operate on the same subscriber data,
-// so keeping them together saves a function slot.
+// and ?action=send-invite / ?action=send-resource for POST — all operate on the
+// same subscriber data, so keeping them together saves a function slot.
 import { kv } from '../_kv.js';
-import { cors, verifyJWT, ok, err, normalizeRecord, pipelineHgetall, sendEmail, escapeHtml, logAudit } from '../_lib.js';
+import { cors, verifyJWT, ok, err, normalizeRecord, pipelineHgetall, sendEmail, escapeHtml, logAudit, shapeResource, getOrigin, excerpt } from '../_lib.js';
 
 // Prefix values that start with =,+,-,@ with a leading apostrophe so
 // spreadsheet apps (Excel/Sheets) treat them as literal text instead of
@@ -34,6 +34,25 @@ function truncateAtWord(text, maxLen) {
   return (lastSpace > maxLen * 0.6 ? cut.substring(0, lastSpace) : cut) + '…';
 }
 
+// Sends one message to all subscribers in BCC chunks. Shared by the event
+// invite and the library announcement so the chunking logic exists once.
+async function sendToAll(emails, subject, html) {
+  let sent = 0;
+  for (let i = 0; i < emails.length; i += EMAIL_CHUNK_SIZE) {
+    const chunk = emails.slice(i, i + EMAIL_CHUNK_SIZE);
+    const result = await sendEmail(chunk, subject, html);
+    if (!result.ok) return { ok: false, error: result.error, sent };
+    sent += chunk.length;
+  }
+  return { ok: true, sent };
+}
+
+// Unsubscribe link for every outgoing mail (stand-alone /unsubscribe page).
+const emailFooter = (origin) =>
+  `<p style="font-family:Arial,sans-serif;font-size:0.75rem;color:#8a87a3;text-align:center;margin:1.2rem 0 0"><a href="${origin}/unsubscribe" style="color:#8a87a3">Odjava od obvestil</a></p>`;
+
+const KIND_LABELS = { video: 'Video', article: 'Članek', document: 'Dokument', link: 'Povezava' };
+
 export default async function handler(req, res) {
   cors(res);
   if (req.method === 'OPTIONS') return res.status(200).end();
@@ -53,8 +72,8 @@ export default async function handler(req, res) {
     const emails = await kv.smembers('subscribers');
     if (!emails?.length) return err(res, 'Ni naročnikov, ki bi jim lahko poslal vabilo.');
 
-    const proto = req.headers['x-forwarded-proto'] || 'https';
-    const eventUrl = `${proto}://${req.headers.host}/events?id=${encodeURIComponent(eventId)}`;
+    const origin = getOrigin(req);
+    const eventUrl = `${origin}/events?id=${encodeURIComponent(eventId)}`;
     const subject = `Vabilo: ${ev.title || 'Dogodek'}`;
     const description = truncateAtWord(ev.description || '', 900);
     const html = `<!DOCTYPE html>
@@ -67,6 +86,7 @@ export default async function handler(req, res) {
       <a href="${eventUrl}" style="display:inline-block;background:#7c6dfa;color:#ffffff;text-decoration:none;padding:0.7rem 1.5rem;border-radius:8px;font-family:Arial,sans-serif;font-size:0.9rem">Več informacij in prijava →</a>
     </p>
   </div>
+  ${emailFooter(origin)}
 </body></html>`;
 
     // Dry run assembles the exact same subject/html/recipient list as a real
@@ -77,18 +97,56 @@ export default async function handler(req, res) {
       return ok(res, { preview: true, subject, html, recipientCount: emails.length });
     }
 
-    const chunks = [];
-    for (let i = 0; i < emails.length; i += EMAIL_CHUNK_SIZE) chunks.push(emails.slice(i, i + EMAIL_CHUNK_SIZE));
+    const result = await sendToAll(emails, subject, html);
+    if (!result.ok) return err(res, result.error);
 
-    let sentCount = 0;
-    for (const chunk of chunks) {
-      const result = await sendEmail(chunk, subject, html);
-      if (!result.ok) return err(res, result.error);
-      sentCount += chunk.length;
+    await logAudit(caller.username, 'invite.send', `${ev.title} → ${result.sent} naročnikov`);
+    return ok(res, { sent: result.sent });
+  }
+
+  // ── Announce a library entry to all subscribers ────────────────────────────
+  if (req.method === 'POST' && req.query?.action === 'send-resource') {
+    const { resourceId, note, dryRun } = req.body || {};
+    if (!resourceId) return err(res, 'Missing resourceId');
+
+    const raw = await kv.hgetall(`resource:${resourceId}`);
+    if (!raw) return err(res, 'Vnos ne obstaja.', 404);
+    const r = shapeResource(raw);
+    if (!r.published) return err(res, 'Vnos še ni objavljen — najprej ga objavi, nato obvesti naročnike.');
+
+    const emails = await kv.smembers('subscribers');
+    if (!emails?.length) return err(res, 'Ni naročnikov, ki bi jim lahko poslal obvestilo.');
+
+    let summary = r.description;
+    if (!summary && r.source === 'internal') {
+      const stored = await kv.get(`resource_body:${r.id}`);
+      summary = excerpt(typeof stored === 'string' ? stored : stored?.md, 500);
     }
+    const intro = String(note || '').trim().substring(0, 600);
+    const origin = getOrigin(req);
+    const link = `${origin}/l/${encodeURIComponent(r.slug)}`; // share URL: preview-friendly if forwarded
+    const subject = `Novo v knjižnici: ${r.title}`;
+    const html = `<!DOCTYPE html>
+<html><body style="margin:0;padding:24px;background:#f2f0f9">
+  <div style="font-family:Georgia,'Times New Roman',serif;max-width:520px;margin:0 auto;padding:2.2rem 1.8rem;color:#2a2a35;background:#ffffff;border-radius:12px">
+    ${intro ? `<p style="line-height:1.7;font-size:0.95rem;white-space:pre-line;margin:0 0 1.4rem">${escapeHtml(intro)}</p>` : ''}
+    <p style="color:#7c6dfa;font-size:0.8rem;font-family:Arial,sans-serif;margin:0 0 0.5rem;text-transform:uppercase;letter-spacing:0.08em">${escapeHtml(KIND_LABELS[r.kind] || 'Knjižnica')}</p>
+    <h1 style="font-size:1.4rem;font-weight:400;margin:0 0 0.8rem;line-height:1.3">${escapeHtml(r.title)}</h1>
+    ${summary ? `<p style="line-height:1.7;font-size:0.95rem;white-space:pre-line;margin:0 0 1.6rem">${escapeHtml(summary)}</p>` : ''}
+    <p style="margin:0">
+      <a href="${link}" style="display:inline-block;background:#7c6dfa;color:#ffffff;text-decoration:none;padding:0.7rem 1.5rem;border-radius:8px;font-family:Arial,sans-serif;font-size:0.9rem">Odpri →</a>
+    </p>
+  </div>
+  ${emailFooter(origin)}
+</body></html>`;
 
-    await logAudit(caller.username, 'invite.send', `${ev.title} → ${sentCount} naročnikov`);
-    return ok(res, { sent: sentCount });
+    if (dryRun) return ok(res, { preview: true, subject, html, recipientCount: emails.length });
+
+    const result = await sendToAll(emails, subject, html);
+    if (!result.ok) return err(res, result.error);
+
+    await logAudit(caller.username, 'library.send', `${r.title} → ${result.sent} naročnikov`);
+    return ok(res, { sent: result.sent });
   }
 
   if (req.method !== 'GET') return err(res, 'Method not allowed', 405);

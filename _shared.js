@@ -8,7 +8,7 @@ const API = '/api';
 // Use an absolute URL to a JPG/PNG for best social media compatibility.
 // SVG works in most modern scrapers but PNG/JPG is safest.
 // To replace: upload your image somewhere (e.g. Vercel Blob) and paste the URL here.
-const OG_IMAGE_URL = '/og-image.svg';
+const OG_IMAGE_URL = '/og-image.png'; // PNG: Facebook/X/LinkedIn don't render SVG previews
 
 // ── TAGS (edit to match your event taxonomy) ──────────────────────────────
 // EVENT_TAGS is now admin-editable (see "Oznake" section in admin.html) and
@@ -89,9 +89,20 @@ function isUpcoming(dateStr) {
 
 // ── API ───────────────────────────────────────────────────────────────────
 async function fetchPublicData() {
-  const res = await fetch(`${API}/events`);
+  const res = await fetch(`${API}/public`);
   if (!res.ok) throw new Error('API error ' + res.status);
-  return res.json(); // { events, settings, teamMembers }
+  const data = await res.json(); // { events, settings, teamMembers, eventTypes, eventThemes, library }
+  setLibraryIndex(data.library);
+  return data;
+}
+
+// Other public views of the same endpoint: 'library', 'article' (see api/public.js).
+async function fetchPublicView(view, params = {}) {
+  const qs = new URLSearchParams({ view, ...params }).toString();
+  const res = await fetch(`${API}/public?${qs}`);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.ok) { const e = new Error(data.error || ('API error ' + res.status)); e.status = res.status; throw e; }
+  return data;
 }
 
 // ── SPEAKER / TAG HELPERS ─────────────────────────────────────────────────
@@ -444,4 +455,143 @@ function setOgMeta({ title, description, image, url }) {
   if (description) { set('og:description', description); set('twitter:description', description); }
   if (image) { set('og:image', image); set('twitter:image', image); }
   if (url) set('og:url', url);
+}
+
+
+// ══════════════════════════════════════════════════════════════════════════
+// LIBRARY (knjižnica) — shared by library.html, article.html, index/events
+// ══════════════════════════════════════════════════════════════════════════
+const KIND_META = {
+  video:    { icon: '▶', label: 'Video',     plural: 'Video' },
+  article:  { icon: '✎', label: 'Članek',    plural: 'Članki' },
+  document: { icon: '▤', label: 'Dokument',  plural: 'Dokumenti' },
+  link:     { icon: '↗', label: 'Povezava',  plural: 'Povezave' }
+};
+
+// Compact "which published resources belong to which event" list, delivered
+// together with the events payload (see api/public.js → library_index).
+let LIBRARY_INDEX = [];
+function setLibraryIndex(list) { LIBRARY_INDEX = Array.isArray(list) ? list : []; }
+
+// Where a library entry "lives" on this site: own articles have their own
+// page, links open in the library's detail view.
+function resourceHref(r) {
+  const slug = encodeURIComponent(r.slug);
+  return r.source === 'internal' ? `/article.html?s=${slug}` : `/library.html?item=${slug}`;
+}
+// The URL meant for sharing (serves Open Graph tags, then redirects).
+function resourceShareUrl(r) { return `${window.location.origin}/l/${encodeURIComponent(r.slug)}`; }
+
+// "Gradivo" block for an event modal / page: library entries linked to it.
+function renderEventMaterials(eventId) {
+  const items = LIBRARY_INDEX.filter(r => (r.eventIds || []).includes(eventId));
+  if (!items.length) return '';
+  return `<div class="materials"><h4>Gradivo</h4>${items.map(r =>
+    `<a href="${resourceHref(r)}"><span class="m-icon">${(KIND_META[r.kind] || KIND_META.link).icon}</span><span>${escapeHtml(r.title)}</span></a>`
+  ).join('')}</div>`;
+}
+
+function hostOf(url) { try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return ''; } }
+
+// Lower-case + strip diacritics, so "clanek" finds "članek".
+function foldText(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
+
+// ── Click-to-load video: no request to YouTube/Vimeo until the visitor clicks.
+function videoFacadeHtml(r) {
+  if (!r.videoProvider || !r.videoId) return '';
+  const who = r.videoProvider === 'youtube' ? 'YouTube' : 'Vimeo';
+  return `<div class="video-facade" role="button" tabindex="0" data-video="${escapeHtml(r.videoProvider)}:${escapeHtml(r.videoId)}">
+      <div class="play">▶</div>
+      <div>Predvajaj video</div>
+      <div class="note">Ob kliku se naloži predvajalnik ${who}</div>
+    </div>`;
+}
+function loadVideoFrame(el) {
+  const [provider, id] = (el.dataset.video || '').split(':');
+  if (!/^[A-Za-z0-9_-]{6,20}$/.test(id || '')) return;
+  const src = provider === 'youtube'
+    ? `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0`
+    : provider === 'vimeo' ? `https://player.vimeo.com/video/${id}?autoplay=1&dnt=1` : '';
+  if (!src) return;
+  const f = document.createElement('iframe');
+  f.className = 'video-frame';
+  f.src = src;
+  f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+  f.setAttribute('allowfullscreen', '');
+  f.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+  f.title = 'Video';
+  el.replaceWith(f);
+}
+document.addEventListener('click', e => {
+  const el = e.target.closest('.video-facade');
+  if (el) loadVideoFrame(el);
+});
+document.addEventListener('keydown', e => {
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.classList?.contains('video-facade')) { e.preventDefault(); loadVideoFrame(e.target); }
+});
+
+// ── Share row: copy link, native share sheet, social networks, e-mail.
+// Everything shared goes through /l/{slug}, which serves the Open Graph tags
+// that make the preview card appear. Plain links — no third-party scripts.
+function shareRowHtml(shareUrl, title) {
+  const u = encodeURIComponent(shareUrl), t = encodeURIComponent(title || '');
+  const enc = escapeHtml;
+  return `<div class="share-row" data-share-url="${enc(shareUrl)}" data-share-title="${enc(title || '')}">
+      <span class="share-label">Deli</span>
+      <button type="button" class="share-btn" data-copy-url="${enc(shareUrl)}">⧉ Kopiraj povezavo</button>
+      <button type="button" class="share-btn" data-native-share style="display:none">↗ Deli …</button>
+      <a class="share-btn" target="_blank" rel="noopener noreferrer" href="https://www.facebook.com/sharer/sharer.php?u=${u}">Facebook</a>
+      <a class="share-btn" target="_blank" rel="noopener noreferrer" href="https://twitter.com/intent/tweet?url=${u}&text=${t}">X</a>
+      <a class="share-btn" target="_blank" rel="noopener noreferrer" href="https://www.linkedin.com/sharing/share-offsite/?url=${u}">LinkedIn</a>
+      <a class="share-btn" target="_blank" rel="noopener noreferrer" href="https://wa.me/?text=${t}%20${u}">WhatsApp</a>
+      <a class="share-btn" target="_blank" rel="noopener noreferrer" href="https://t.me/share/url?url=${u}&text=${t}">Telegram</a>
+      <a class="share-btn" href="mailto:?subject=${t}&body=${u}">E-pošta</a>
+    </div>`;
+}
+// Reveal the native share button only where the browser supports it (phones),
+// and wire up copy/share through delegation (works for dynamically added rows).
+function initShareRows(root = document) {
+  if (!navigator.share) return;
+  root.querySelectorAll('[data-native-share]').forEach(b => { b.style.display = ''; });
+}
+document.addEventListener('click', async e => {
+  const copyBtn = e.target.closest('[data-copy-url]');
+  if (copyBtn) {
+    const url = copyBtn.dataset.copyUrl;
+    const original = copyBtn.textContent;
+    try { await navigator.clipboard.writeText(url); copyBtn.textContent = '✓ Kopirano'; }
+    catch { window.prompt('Kopiraj povezavo:', url); }
+    setTimeout(() => { copyBtn.textContent = original; }, 2000);
+    return;
+  }
+  const nativeBtn = e.target.closest('[data-native-share]');
+  if (nativeBtn) {
+    const row = nativeBtn.closest('.share-row');
+    try { await navigator.share({ title: row.dataset.shareTitle, url: row.dataset.shareUrl }); } catch { /* cancelled */ }
+  }
+});
+
+// ── Markdown → sanitized HTML (articles). Both libraries are vendored in
+// /vendor (no CDN, nothing leaves the site). Load /vendor/marked.min.js and
+// /vendor/purify.min.js (script tags) BEFORE calling this.
+// Raw HTML typed into an article is sanitized too, so a compromised editor
+// account still cannot inject scripts.
+let _purifyHooked = false;
+function renderMarkdown(md) {
+  if (typeof marked === 'undefined' || typeof DOMPurify === 'undefined') {
+    return `<p>${escapeHtml(md)}</p>`;
+  }
+  if (!_purifyHooked) {
+    _purifyHooked = true;
+    DOMPurify.addHook('afterSanitizeAttributes', node => {
+      if (node.tagName === 'A') { node.setAttribute('target', '_blank'); node.setAttribute('rel', 'noopener noreferrer'); }
+      if (node.tagName === 'IMG') { node.setAttribute('loading', 'lazy'); node.setAttribute('referrerpolicy', 'no-referrer'); }
+    });
+  }
+  const html = marked.parse(String(md || ''), { gfm: true, breaks: false, async: false });
+  return DOMPurify.sanitize(html, {
+    FORBID_TAGS: ['style', 'form', 'input', 'button', 'textarea', 'select', 'iframe', 'object', 'embed'],
+    FORBID_ATTR: ['style'],
+    ALLOWED_URI_REGEXP: /^(?:https?:|mailto:|#|\/(?!\/))/i
+  });
 }

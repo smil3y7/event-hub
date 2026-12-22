@@ -1,5 +1,7 @@
 // api/auth.js — merged auth + user-management endpoint
-// (login, change-password, add-user, me, set-name, list-users, delete-user)
+// (login, change-password, add-user, me, set-name, list-users, delete-user, setup)
+// `setup` is the one-time user seeding that used to live in api/setup.js —
+// /api/setup is rewritten to /api/auth?action=setup in vercel.json.
 // Routed by ?action= query param to keep total serverless function count under Vercel Hobby's 12-function limit.
 import { kv } from './_kv.js';
 import bcrypt from 'bcryptjs';
@@ -20,6 +22,7 @@ export default async function handler(req, res) {
     case 'set-name': return handleSetName(req, res);
     case 'list-users': return handleListUsers(req, res);
     case 'delete-user': return handleDeleteUser(req, res);
+    case 'setup': return handleSetup(req, res);
     default: return err(res, 'Unknown or missing action', 400);
   }
 }
@@ -172,4 +175,48 @@ async function handleDeleteUser(req, res) {
   await kv.srem('users', username);
   await logAudit(caller.username, 'user.delete', username);
   return ok(res, { deleted: username });
+}
+
+// ── ONE-TIME SETUP — previously api/setup.js ───────────────────────────────
+// Run ONCE to seed initial users, then remove SETUP_SECRET from Vercel env
+// (without it this action always answers 403).
+// Call: POST /api/setup with body { masterSecret: "value from env SETUP_SECRET" }
+const INITIAL_USERS = [
+  { username: 'master', password: 'ChangeMe2024!', role: 'master' },
+  { username: 'admin1', password: 'ChangeMe2024!', role: 'admin' },
+  { username: 'admin2', password: 'ChangeMe2024!', role: 'admin' },
+  { username: 'admin3', password: 'ChangeMe2024!', role: 'admin' },
+];
+
+async function handleSetup(req, res) {
+  if (req.method !== 'POST') return err(res, 'Method not allowed', 405);
+
+  const { masterSecret } = req.body || {};
+  if (!process.env.SETUP_SECRET || masterSecret !== process.env.SETUP_SECRET) return err(res, 'Forbidden', 403);
+
+  // Check if already set up
+  const existing = await kv.exists('user:master');
+  if (existing) return err(res, 'Already set up', 409);
+
+  for (const u of INITIAL_USERS) {
+    const hash = await bcrypt.hash(u.password, 12);
+    await kv.hset(`user:${u.username}`, {
+      passwordHash: hash,
+      role: u.role,
+      mustChangePassword: 'true',
+      displayName: ''
+    });
+    await kv.sadd('users', u.username);
+  }
+
+  // Seed default settings (colorTheme is now per-event, not global)
+  await kv.hset('settings', {
+    displayMode: 'single',
+    siteTitle: 'Events',
+    siteSubtitle: 'Prebudi se v svoje sanje',
+    collectName: 'true',
+    footerText: ''
+  });
+
+  return ok(res, { message: 'Setup complete', users: INITIAL_USERS.map(u => u.username) }, 201);
 }
