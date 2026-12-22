@@ -45,10 +45,13 @@ async function handleEvents(req, res) {
   const maxAge = isArchive ? 120 : 30;
   res.setHeader('Cache-Control', `s-maxage=${maxAge}, stale-while-revalidate=60`);
 
-  const ids = await kv.smembers('events');
-  const { settings, teamMembers, eventTypes, eventThemes } = await loadSettingsBundle();
-  // Which published library entries belong to which event (one key, see rebuildLibraryIndex).
-  const libraryIndex = await kv.get('library_index');
+  // Three independent reads → one round trip instead of three in a row.
+  // (library_index = which published library entries belong to which event; see rebuildLibraryIndex.)
+  const [ids, { settings, teamMembers, eventTypes, eventThemes }, libraryIndex] = await Promise.all([
+    kv.smembers('events'),
+    loadSettingsBundle(),
+    kv.get('library_index')
+  ]);
   const library = Array.isArray(libraryIndex) ? libraryIndex : [];
 
   if (!ids || ids.length === 0) return ok(res, { events: [], settings, teamMembers, eventTypes, eventThemes, library });
@@ -67,13 +70,12 @@ async function handleEvents(req, res) {
 async function handleLibrary(req, res) {
   res.setHeader('Cache-Control', 's-maxage=60, stale-while-revalidate=60');
 
-  const ids = await kv.smembers('resources');
+  const [ids, { settings, eventTypes, eventThemes }] = await Promise.all([kv.smembers('resources'), loadSettingsBundle()]);
   const all = ids?.length
     ? (await pipelineHgetall(ids.map(id => `resource:${id}`))).filter(Boolean).map(shapeResource)
     : [];
   const resources = all.filter(r => r.published).sort(byPinnedThenNewest);
 
-  const { settings, eventTypes, eventThemes } = await loadSettingsBundle();
   const events = await linkedEvents(resources);
   return ok(res, { resources, events, settings, eventTypes, eventThemes });
 }
@@ -84,7 +86,7 @@ async function handleArticle(req, res) {
 
   const slug = String(req.query?.slug || '');
   if (!slug) return err(res, 'Missing slug');
-  const resource = await findPublishedBySlug(slug);
+  const [resource, { settings, eventTypes, eventThemes }] = await Promise.all([findPublishedBySlug(slug), loadSettingsBundle()]);
   if (!resource) return err(res, 'Not found', 404);
 
   let body = '';
@@ -92,7 +94,6 @@ async function handleArticle(req, res) {
     const stored = await kv.get(`resource_body:${resource.id}`);
     body = typeof stored === 'string' ? stored : String(stored?.md ?? '');
   }
-  const { settings, eventTypes, eventThemes } = await loadSettingsBundle();
   const events = await linkedEvents([resource]);
   return ok(res, { resource, body, events, settings, eventTypes, eventThemes });
 }
@@ -105,8 +106,7 @@ async function handleArticle(req, res) {
 async function handleShare(req, res) {
   const slug = String(req.query?.slug || '');
   const origin = getOrigin(req);
-  const resource = slug ? await findPublishedBySlug(slug) : null;
-  const { settings } = await loadSettingsBundle();
+  const [resource, { settings }] = await Promise.all([slug ? findPublishedBySlug(slug) : null, loadSettingsBundle()]);
   const siteTitle = settings?.siteTitle || 'Events';
 
   res.setHeader('Content-Type', 'text/html; charset=utf-8');

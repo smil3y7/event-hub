@@ -1,6 +1,7 @@
 /* _shared.css — shared styles for index.html, events.html, team.html */
 
-@import url('/_theme.css');
+/* NOTE: /_theme.css is linked from each page's <head> (before this file) — an @import here
+   would force a second, sequential download and delay first paint. */
 /* ── CSS VARIABLES / THEMES ── */
 :root {
   --radius: 14px;
@@ -686,3 +687,8 @@ body::before {
 .prose table { border-collapse: collapse; display: block; overflow-x: auto; }
 .prose th, .prose td { border: 1px solid var(--border); padding: 0.45em 0.8em; text-align: left; }
 .prose th { color: var(--text); }
+
+/* Smooth cross-fade between pages (Chrome/Edge, Safari 18+); other browsers simply ignore it. */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+}

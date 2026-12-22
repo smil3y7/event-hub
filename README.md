@@ -6,7 +6,7 @@ Sistem za zbiranje e-mail naslovov z upravljanjem dogodkov. Statični frontend +
 
 ```
 index.html              javna stran (single/catalog/series prikaz, modal detajlov, sticky subscribe)
-admin.html               admin panel (login, CRUD dogodkov, naročniki, nastavitve, uporabniki)
+admin.html               admin panel (login, CRUD dogodkov, knjižnica, naročniki, nastavitve, uporabniki)
 unsubscribe.html          self-service stran za odjavo od e-novic
 _theme.css                skupna barvna paleta ("oneiro-dark"), deljena med _shared.css in admin.html/unsubscribe.html
 _shared.css                javno-specifični stili (uvozi _theme.css + doda --radius/--font)
@@ -30,7 +30,6 @@ api/
     library.js                            GET/POST/DELETE – knjižnica: povezave in lastni članki (editor lahko dodaja/ureja, brisanje admin/master)
 admin/
   audit.html                ločena stran za pregled dnevnika dejanj (izven glavne admin navigacije)
-  library.html              admin za knjižnico: seznam, urejevalnik povezav in člankov (Markdown), obveščanje naročnikov
 library.html             javna knjižnica (iskanje, filtri po vrsti/oznakah, detajl s klik-za-predvajanje videom, deljenje)
 article.html              javna stran lastnega članka (Markdown → očiščen HTML)
 vendor/                   marked + DOMPurify (lokalno, brez CDN) za prikaz člankov
@@ -285,3 +284,12 @@ Celovit pregled kode je odkril in odpravil naslednje:
 **Varnost:** URL-ji so omejeni na `http(s)` (`safeHttpUrl`), Markdown gre skozi DOMPurify (brez `<script>`, `<iframe>`, `style`, `on*`, `javascript:`), vse ostalo prek `escapeHtml`.
 
 **Funkcije:** `setup` → `auth.js`, `audit` → `admin/settings.js?action=audit`, `events` → `public.js`; rewrites v `vercel.json` ohranijo `/api/setup` in `/api/events`. Zbrisati je treba `api/events.js`, `api/setup.js`, `api/admin/audit.js`.
+
+### Admin: zavihek »Knjižnica« in optimizacije nalaganja
+
+- Upravljanje knjižnice je zavihek v `admin.html` (seznam v istem slogu kot dogodki, urejevalnik v dialogu, 👁/📧 za predogled in pošiljanje obvestila prek obstoječih modalov). Ločena `admin/library.html` ne obstaja več. Knjižnici za Markdown se v adminu naložita šele ob prvem predogledu članka.
+- `_shared.css` ne uporablja več `@import` (povzročal je zaporedno nalaganje CSS); vsaka stran veže `/_theme.css` in `/_shared.css` v `<head>`.
+- `vercel.json`: `Cache-Control` za CSS/JS (5 min + stale-while-revalidate), `/vendor` in ikone (7 dni), `"regions": ["fra1"]` za funkcije. **Upstash baza naj bo v isti regiji (Frankfurt)**; regije obstoječe baze ni mogoče spremeniti, zato bi bilo treba ustvariti novo in prenesti podatke.
+- `api/public.js`: neodvisni Redis klici tečejo vzporedno (`Promise.all`).
+- `_shared.js`: javni podatki se 60 s hranijo v `sessionStorage` (`evpub:v1:*`), zato prehod med stranmi ne kaže skeletona in ne prenaša istih podatkov znova. Posledica: sprememba v adminu se na javni strani lahko pozna do minuto pozneje (enako kot CDN predpomnilnik).
+- `_shared.css`: `@view-transition` za mehak prehod med stranmi (brskalniki brez podpore ga ignorirajo).

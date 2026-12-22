@@ -88,10 +88,31 @@ function isUpcoming(dateStr) {
 }
 
 // ── API ───────────────────────────────────────────────────────────────────
+// Public data is cached in sessionStorage for 60 s (the server's CDN cache is 30–120 s anyway),
+// so moving Domov → Dogodki → Knjižnica → Ekipa renders instantly instead of
+// showing a skeleton and re-downloading the same payload on every page.
+const PUBLIC_CACHE_MS = 60 * 1000;
+function _cacheGet(key) {
+  try {
+    const raw = sessionStorage.getItem(key);
+    if (!raw) return null;
+    const { t, d } = JSON.parse(raw);
+    return Date.now() - t < PUBLIC_CACHE_MS ? d : null;
+  } catch { return null; }
+}
+function _cacheSet(key, d) {
+  try { sessionStorage.setItem(key, JSON.stringify({ t: Date.now(), d })); } catch { /* private mode / quota: just skip caching */ }
+}
+
 async function fetchPublicData() {
-  const res = await fetch(`${API}/public`);
-  if (!res.ok) throw new Error('API error ' + res.status);
-  const data = await res.json(); // { events, settings, teamMembers, eventTypes, eventThemes, library }
+  const key = 'evpub:v1:events';
+  let data = _cacheGet(key);
+  if (!data) {
+    const res = await fetch(`${API}/public`);
+    if (!res.ok) throw new Error('API error ' + res.status);
+    data = await res.json(); // { events, settings, teamMembers, eventTypes, eventThemes, library }
+    _cacheSet(key, data);
+  }
   setLibraryIndex(data.library);
   return data;
 }
@@ -99,9 +120,13 @@ async function fetchPublicData() {
 // Other public views of the same endpoint: 'library', 'article' (see api/public.js).
 async function fetchPublicView(view, params = {}) {
   const qs = new URLSearchParams({ view, ...params }).toString();
+  const key = 'evpub:v1:' + qs;
+  const cached = _cacheGet(key);
+  if (cached) return cached;
   const res = await fetch(`${API}/public?${qs}`);
   const data = await res.json().catch(() => ({}));
   if (!res.ok || !data.ok) { const e = new Error(data.error || ('API error ' + res.status)); e.status = res.status; throw e; }
+  _cacheSet(key, data);
   return data;
 }
 

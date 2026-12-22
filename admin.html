@@ -8,6 +8,7 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta name="theme-color" content="#0a0a12">
+<meta name="color-scheme" content="dark">
 <link rel="stylesheet" href="/_theme.css">
 <script defer src="/_vercel/insights/script.js"></script>
 <style>
@@ -274,6 +275,46 @@ main.content { max-width: 900px; margin: 0 auto; padding: 2rem 1.5rem; }
 .char-counter { font-size: 0.75rem; color: var(--text3); text-align: right; margin-top: 0.25rem; }
 .char-counter.warn { color: var(--accent2); }
 .char-counter.error { color: var(--danger); }
+
+/* ── LIBRARY tab (knjižnica) ── */
+.lib-overlay { position: fixed; inset: 0; background: rgba(5,5,10,0.7); z-index: 250; display: none; align-items: flex-start; justify-content: center; padding: 4vh 1rem; overflow-y: auto; }
+.lib-overlay.open { display: flex; }
+.lib-dialog { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius); width: 100%; max-width: 760px; }
+.lib-dialog header { display: flex; justify-content: space-between; align-items: center; padding: 1rem 1.3rem; border-bottom: 1px solid var(--border); }
+.lib-dialog header h2 { font-size: 1.05rem; font-weight: 500; }
+.lib-dialog .lib-x { background: none; border: none; color: var(--text3); font-size: 1.2rem; cursor: pointer; }
+.lib-dialog .lib-x:hover { color: var(--text); }
+.lib-dialog-body { padding: 1.2rem 1.3rem; }
+.lib-dialog footer { padding: 1rem 1.3rem; border-top: 1px solid var(--border); display: flex; gap: 0.6rem; justify-content: flex-end; }
+.lib-dialog footer .btn { width: auto; }
+.lib-divider { height: 1px; background: var(--border); margin: 1.3rem 0; }
+.lib-chips { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.field .lib-chips label { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.8rem; color: var(--text2); background: var(--bg3); border: 1px solid var(--border); border-radius: 100px; padding: 0.25rem 0.75rem; cursor: pointer; margin: 0; }
+.field .lib-chips label:has(input:checked) { border-color: var(--accent); color: var(--text); }
+.lib-events-pick { max-height: 180px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; padding: 0.4rem 0.7rem; background: var(--bg3); }
+.field .lib-events-pick label { display: flex; gap: 0.5rem; align-items: baseline; font-size: 0.84rem; color: var(--text2); padding: 0.3rem 0; margin: 0; cursor: pointer; }
+.lib-events-pick small { color: var(--text3); margin-left: auto; white-space: nowrap; }
+.lib-chips input, .lib-events-pick input { width: auto; padding: 0; accent-color: var(--accent); }
+.lib-md-tabs { display: flex; gap: 0.3rem; margin-bottom: 0.5rem; }
+.lib-md-tabs button { background: transparent; border: 1px solid transparent; color: var(--text3); padding: 0.3rem 0.8rem; border-radius: 8px; font-size: 0.8rem; cursor: pointer; font-family: var(--sans); }
+.lib-md-tabs button.active { background: var(--card); border-color: var(--border); color: var(--accent2); }
+.lib-md-tools { display: flex; gap: 0.3rem; flex-wrap: wrap; margin-bottom: 0.5rem; }
+.lib-md-tools button { background: var(--bg3); border: 1px solid var(--border); color: var(--text2); border-radius: 6px; padding: 0.25rem 0.6rem; font-size: 0.8rem; cursor: pointer; font-family: var(--sans); min-width: 2rem; }
+.lib-md-tools button:hover { border-color: var(--accent); color: var(--text); }
+#lib-body { min-height: 340px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.86rem; line-height: 1.6; }
+#lib-md-preview { min-height: 340px; padding: 1rem 1.2rem; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; display: none; }
+.lib-prose { font-size: 1rem; line-height: 1.75; color: var(--text2); overflow-wrap: anywhere; }
+.lib-prose > * + * { margin-top: 1em; }
+.lib-prose h1, .lib-prose h2, .lib-prose h3 { color: var(--text); font-weight: 500; margin-top: 1.5em; }
+.lib-prose a { color: var(--accent); } .lib-prose strong { color: var(--text); }
+.lib-prose ul, .lib-prose ol { padding-left: 1.4em; }
+.lib-prose blockquote { border-left: 2px solid var(--accent); padding-left: 1em; color: var(--text3); font-style: italic; }
+.lib-prose img { max-width: 100%; border-radius: 8px; }
+.lib-prose code { background: var(--bg3); padding: 0.1em 0.35em; border-radius: 4px; font-size: 0.9em; }
+.lib-prose pre { background: var(--bg3); padding: 0.9rem; border-radius: 8px; overflow-x: auto; }
+.lib-cover-preview img { max-width: 220px; max-height: 140px; border-radius: 8px; border: 1px solid var(--border); margin-top: 0.6rem; display: block; }
+.lib-upload-row { display: flex; gap: 0.6rem; align-items: center; margin-top: 0.5rem; flex-wrap: wrap; font-size: 0.76rem; color: var(--text3); }
+.lib-upload-row .btn { width: auto; }
 </style>
 <!-- Load _shared.js only for EVENT_TAGS constant — admin has its own auth/API logic -->
 <script src="/_shared.js"></script>
@@ -303,6 +344,85 @@ main.content { max-width: 900px; margin: 0 auto; padding: 2rem 1.5rem; }
   </div>
 </div>
 
+
+<!-- Library editor — one dialog for both links and own articles -->
+<div class="lib-overlay" id="lib-overlay">
+  <div class="lib-dialog">
+    <header><h2 id="lib-heading">Vnos</h2><button class="lib-x" onclick="libCloseEditor()" aria-label="Zapri">✕</button></header>
+    <div class="lib-dialog-body">
+      <div class="field"><label for="lib-title">Naslov *</label><input type="text" id="lib-title" maxlength="140" autocomplete="off"></div>
+
+      <div id="lib-ext-fields">
+        <div class="row">
+          <div class="field" style="flex:2"><label for="lib-url">Povezava (URL) *</label><input type="url" id="lib-url" placeholder="https://www.youtube.com/watch?v=…" autocomplete="off" oninput="libUpdateUrlHint()"><p class="hint" id="lib-url-hint" style="margin-top:0.35rem"></p></div>
+          <div class="field"><label for="lib-kind">Vrsta</label>
+            <select id="lib-kind">
+              <option value="">Samodejno</option>
+              <option value="video">Video</option><option value="article">Članek</option>
+              <option value="document">Dokument</option><option value="link">Povezava</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div id="lib-int-fields">
+        <div class="field">
+          <label>Besedilo (Markdown) *</label>
+          <div class="lib-md-tabs"><button type="button" id="lib-tab-write" class="active" onclick="libMdTab('write')">Pisanje</button><button type="button" id="lib-tab-preview" onclick="libMdTab('preview')">Predogled</button></div>
+          <div class="lib-md-tools" id="lib-md-tools">
+            <button type="button" title="Krepko" onclick="libMdWrap('**','**','krepko')"><b>B</b></button>
+            <button type="button" title="Poševno" onclick="libMdWrap('*','*','poševno')"><i>I</i></button>
+            <button type="button" title="Naslov" onclick="libMdLinePrefix('## ')">H2</button>
+            <button type="button" title="Podnaslov" onclick="libMdLinePrefix('### ')">H3</button>
+            <button type="button" title="Seznam" onclick="libMdLinePrefix('- ')">• Seznam</button>
+            <button type="button" title="Citat" onclick="libMdLinePrefix('> ')">❝ Citat</button>
+            <button type="button" title="Povezava" onclick="libMdLink()">🔗 Povezava</button>
+            <button type="button" title="Slika" onclick="document.getElementById('lib-inline-img').click()">🖼 Slika</button>
+          </div>
+          <textarea id="lib-body" spellcheck="true"></textarea>
+          <div id="lib-md-preview" class="lib-prose"></div>
+          <p class="hint" style="margin-top:0.35rem">Slike naloži z gumbom »Slika« (shranijo se na tvoj Blob, ne na tuje strežnike). Surov HTML se pred prikazom očisti.</p>
+          <input type="file" id="lib-inline-img" accept="image/*" style="display:none" onchange="libOnInlineImage(event)">
+        </div>
+        <div class="field"><label for="lib-author">Avtor</label><input type="text" id="lib-author" maxlength="60" list="lib-author-list" autocomplete="off"><datalist id="lib-author-list"></datalist></div>
+      </div>
+
+      <div class="field">
+        <label for="lib-desc">Povzetek</label>
+        <textarea id="lib-desc" maxlength="600" rows="3"></textarea>
+        <p class="hint" style="margin-top:0.35rem">Prikaže se na kartici, v predogledu pri deljenju na omrežjih in v e-pošti. Pri članku, če ga pustiš praznega, se vzame začetek besedila.</p>
+      </div>
+
+      <div class="field">
+        <label for="lib-image">Naslovna slika</label>
+        <input type="url" id="lib-image" placeholder="https://… (ali naloži spodaj)" autocomplete="off" oninput="libShowCover(this.value.trim())">
+        <div class="lib-upload-row"><button type="button" class="btn secondary small" onclick="document.getElementById('lib-cover-file').click()">Naloži sliko</button><span id="lib-cover-status"></span></div>
+        <div class="lib-cover-preview" id="lib-cover-preview"></div>
+        <p class="hint" style="margin-top:0.35rem">Pri videu brez slike se v predogledu na omrežjih uporabi sličica YouTube.</p>
+        <input type="file" id="lib-cover-file" accept="image/*" style="display:none" onchange="libOnCover(event)">
+      </div>
+
+      <div class="lib-divider"></div>
+
+      <div class="field"><label for="lib-tagtype">Vrsta oznake</label><select id="lib-tagtype"></select></div>
+      <div class="field"><label>Teme</label><div class="lib-chips" id="lib-themes"></div></div>
+      <div class="field"><label>Povezani dogodki</label><div class="lib-events-pick" id="lib-events"></div><p class="hint" style="margin-top:0.35rem">Vnos se pokaže kot »Gradivo« pri izbranih dogodkih (npr. posnetek po dogodku).</p></div>
+
+      <div class="lib-divider"></div>
+
+      <div class="row">
+        <div class="field"><label for="lib-lang">Jezik</label><select id="lib-lang"><option value="">—</option><option value="sl">Slovenščina</option><option value="en">English</option></select></div>
+        <div class="field"><label for="lib-date">Datum objave</label><input type="date" id="lib-date"></div>
+      </div>
+      <div class="checkbox-field"><input type="checkbox" id="lib-pinned"><label for="lib-pinned">Pripni na vrh knjižnice</label></div>
+      <div class="checkbox-field"><input type="checkbox" id="lib-published"><label for="lib-published">Objavljeno (javno vidno) — brez kljukice je osnutek</label></div>
+    </div>
+    <footer>
+      <button class="btn secondary" onclick="libCloseEditor()">Prekliči</button>
+      <button class="btn" id="lib-save" onclick="libSaveEditor()">Shrani</button>
+    </footer>
+  </div>
+</div>
 
 <!-- ═══════════ AUTH LOADING (shown only during the initial token check, so neither the login form nor the app flashes before we know which one to show) ═══════════ -->
 <div id="auth-loading" style="min-height:100vh; display:flex; align-items:center; justify-content:center; color:var(--text3); font-family:var(--sans); font-size:0.9rem">Nalagam...</div>
@@ -365,7 +485,7 @@ main.content { max-width: 900px; margin: 0 auto; padding: 2rem 1.5rem; }
   <nav class="tabs">
     <button class="active" data-tab="dashboard" onclick="switchTab('dashboard')">Pregled</button>
     <button data-tab="events" onclick="switchTab('events')">Dogodki</button>
-    <button onclick="location.href='/admin/library.html'">Knjižnica ↗</button>
+    <button data-tab="library" onclick="switchTab('library')">Knjižnica</button>
     <button id="subscribers-tab-btn" data-tab="subscribers" onclick="switchTab('subscribers')">Naročniki</button>
     <button data-tab="settings" onclick="switchTab('settings')">Nastavitve</button>
     <button data-tab="account" onclick="switchTab('account')">Račun</button>
@@ -520,6 +640,29 @@ main.content { max-width: 900px; margin: 0 auto; padding: 2rem 1.5rem; }
     </div>
 
     <!-- SUBSCRIBERS PANEL -->
+    <div class="panel" id="panel-library">
+      <div class="card">
+        <h2>Knjižnica</h2>
+        <p class="hint" style="margin-bottom:1rem">Povezave (videi, članki, dokumenti) in članki naše ekipe. Objavljeni vnosi so javni v knjižnici; gumb 🔗 kopira povezavo za deljenje, ki na omrežjih pokaže predogled.</p>
+        <div style="display:flex; gap:0.6rem; flex-wrap:wrap">
+          <button class="btn small" onclick="libOpenEditor('external')">+ Povezava</button>
+          <button class="btn small" onclick="libOpenEditor('internal')">+ Članek</button>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Vnosi v knjižnici</h2>
+        <div class="events-list-controls">
+          <input type="text" id="lib-search" placeholder="Išči po naslovu ali povzetku..." oninput="renderLibraryList()">
+          <select id="lib-filter-status" onchange="renderLibraryList()">
+            <option value="">Vsi statusi</option>
+            <option value="published">Objavljeno</option>
+            <option value="draft">Osnutek</option>
+          </select>
+        </div>
+        <div id="library-list"><p class="empty-hint">Nalaganje...</p></div>
+      </div>
+    </div>
+
     <div class="panel" id="panel-subscribers">
       <div class="card">
         <h2>Naročniki na e-novice</h2>
@@ -895,6 +1038,7 @@ function enterApp(meData) {
   }
   loadEvents();
   loadSettings();
+  loadLibrary();
   if (userRole !== 'editor') loadSubscribers();
   if (userRole === 'master') loadUsers();
 }
@@ -1854,6 +1998,252 @@ initAuth();
 toggleLocationLabel();
 renderSpeakerRows();
 initTagPickers();
+
+/* ══════════ KNJIŽNICA (library tab) ══════════
+   Uses this file's own helpers: apiCall, showToast, showConfirmModal,
+   showPreviewModal, resizeImageFile, currentEventsList, currentEventTypes,
+   currentEventThemes, currentTeamMembers. KIND_META / renderMarkdown /
+   resourceHref / foldText come from /_shared.js. */
+let currentLibrary = [];
+let libEd = { id: null, source: 'external', dirty: false };
+
+async function loadLibrary() {
+  try {
+    const data = await apiCall('/admin/library');
+    currentLibrary = data.resources || [];
+    renderLibraryList();
+  } catch (e) { showToast(e.message, true); }
+}
+
+function renderLibraryList() {
+  const el = document.getElementById('library-list');
+  if (!currentLibrary.length) { el.innerHTML = '<p class="empty-hint">Knjižnica je prazna. Dodaj prvo povezavo ali članek zgoraj.</p>'; return; }
+  const q = foldText(document.getElementById('lib-search')?.value || '').trim();
+  const status = document.getElementById('lib-filter-status')?.value || '';
+  const items = currentLibrary.filter(r => {
+    if (status === 'published' && !r.published) return false;
+    if (status === 'draft' && r.published) return false;
+    return !q || foldText(r.title + ' ' + r.description).includes(q);
+  });
+  if (!items.length) { el.innerHTML = '<p class="empty-hint">Ni vnosov, ki bi ustrezali iskanju/filtru.</p>'; return; }
+  const canManage = userRole !== 'editor'; // delete + subscriber mail are admin/master only (enforced by the API too)
+  el.innerHTML = items.map(r => {
+    const meta = KIND_META[r.kind] || KIND_META.link;
+    return `
+    <div class="event-row">
+      ${r.imageUrl ? `<img class="thumb" src="${escapeHtml(r.imageUrl)}" referrerpolicy="no-referrer" onerror="this.outerHTML='<div class=&quot;thumb&quot;>${meta.icon}</div>'">` : `<div class="thumb">${meta.icon}</div>`}
+      <div class="info">
+        <h3>${escapeHtml(r.title)}</h3>
+        <div class="meta">${r.source === 'internal' ? '✎ Naš članek' : meta.icon + ' ' + meta.label}${r.pinned ? ' · ★ Pripeto' : ''}${r.eventIds.length ? ` · ${r.eventIds.length} dogodek/ov` : ''}${r.addedBy ? ' · ' + escapeHtml(r.addedBy) : ''}</div>
+      </div>
+      <span class="status ${r.published ? 'pub' : 'draft'}">${r.published ? 'Objavljeno' : 'Osnutek'}</span>
+      <div class="row-actions">
+        <button class="icon-btn" title="Uredi" onclick="libOpenEditor(null,'${r.id}')">✎</button>
+        ${r.published ? `<button class="icon-btn" title="Kopiraj povezavo za deljenje" onclick="libCopyLink('${r.id}')">🔗</button>
+          <a class="icon-btn" title="Odpri javno stran" href="${resourceHref(r)}" target="_blank" rel="noopener" style="text-decoration:none">↗</a>` : ''}
+        ${canManage && r.published ? `
+          <button class="icon-btn" title="Predogled obvestila naročnikom" onclick="libPreviewAnnounce('${r.id}', this)">👁</button>
+          <button class="icon-btn" title="Obvesti naročnike" onclick="libSendAnnounce('${r.id}', this)">📧</button>` : ''}
+        ${canManage ? `<button class="icon-btn del" title="Izbriši" onclick="libDelete('${r.id}')">✕</button>` : ''}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+async function libCopyLink(id) {
+  const r = currentLibrary.find(x => x.id === id); if (!r) return;
+  const url = `${location.origin}/l/${encodeURIComponent(r.slug)}`;
+  try { await navigator.clipboard.writeText(url); showToast('Povezava za deljenje kopirana.'); }
+  catch { window.prompt('Kopiraj povezavo:', url); }
+}
+async function libDelete(id) {
+  const r = currentLibrary.find(x => x.id === id); if (!r) return;
+  if (!(await showConfirmModal(`Izbrišem »${r.title}«?\nŽe objavljene povezave za deljenje nehajo delovati.`))) return;
+  try { await apiCall(`/admin/library?id=${encodeURIComponent(id)}`, { method: 'DELETE' }); showToast('Izbrisano.'); loadLibrary(); }
+  catch (e) { showToast(e.message, true); }
+}
+async function libPreviewAnnounce(id, btn) {
+  const original = btn.textContent; btn.disabled = true; btn.textContent = '…';
+  try {
+    const d = await apiCall('/admin/subscribers?action=send-resource', { method: 'POST', body: JSON.stringify({ resourceId: id, dryRun: true }) });
+    showPreviewModal(d.subject, d.html, d.recipientCount);
+  } catch (e) { showToast(e.message, true); }
+  finally { btn.disabled = false; btn.textContent = original; }
+}
+async function libSendAnnounce(id, btn) {
+  const r = currentLibrary.find(x => x.id === id); if (!r) return;
+  if (!(await showConfirmModal(`Obvestim vse naročnike o »${r.title}«?\nTega ni mogoče preklicati.`, { danger: false }))) return;
+  const original = btn.textContent; btn.disabled = true; btn.textContent = '…';
+  try {
+    const d = await apiCall('/admin/subscribers?action=send-resource', { method: 'POST', body: JSON.stringify({ resourceId: id }) });
+    showToast(`Obvestilo poslano ${d.sent} naročnikom.`);
+  } catch (e) { showToast(e.message, true); }
+  finally { btn.disabled = false; btn.textContent = original; }
+}
+
+// ── editor ──
+// Markdown libraries are only fetched the first time they are needed.
+let _mdLibs = null;
+function libLoadMarkdown() {
+  if (typeof marked !== 'undefined' && typeof DOMPurify !== 'undefined') return Promise.resolve();
+  if (_mdLibs) return _mdLibs;
+  const load = src => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('Ni bilo mogoče naložiti ' + src)); document.head.appendChild(s); });
+  _mdLibs = load('/vendor/marked.min.js').then(() => load('/vendor/purify.min.js'));
+  return _mdLibs;
+}
+
+function libGuessKind(url) {
+  try {
+    const u = new URL(url); const h = u.hostname.replace(/^www\./, '').replace(/^m\./, '');
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return '';
+    if (['youtu.be', 'youtube.com', 'youtube-nocookie.com', 'music.youtube.com', 'vimeo.com', 'player.vimeo.com'].includes(h)) return 'video';
+    if (/\.(pdf|docx?|odt|xlsx?|ods|pptx?|odp|rtf|txt|epub)$/i.test(u.pathname) || /^(docs|drive)\.google\.com$/.test(u.hostname)) return 'document';
+    return 'link';
+  } catch { return ''; }
+}
+function libUpdateUrlHint() {
+  const url = document.getElementById('lib-url').value.trim(); const hint = document.getElementById('lib-url-hint');
+  if (!url) { hint.textContent = ''; return; }
+  const k = libGuessKind(url);
+  hint.textContent = k ? `Zaznano: ${KIND_META[k].label}` : 'Neveljaven naslov — mora se začeti s http:// ali https://';
+  hint.style.color = k ? '' : 'var(--danger)';
+}
+function libShowCover(url) {
+  document.getElementById('lib-cover-preview').innerHTML = url ? `<img src="${escapeHtml(url)}" alt="" referrerpolicy="no-referrer" onerror="this.style.display='none'">` : '';
+}
+
+async function libOpenEditor(source, id) {
+  let r = null, body = '';
+  if (id) {
+    try { const d = await apiCall(`/admin/library?id=${encodeURIComponent(id)}`); r = d.resource; body = d.body; }
+    catch (e) { showToast(e.message, true); return; }
+    source = r.source;
+  }
+  libEd = { id: id || null, source, dirty: false };
+  const $ = x => document.getElementById(x);
+  $('lib-heading').textContent = (id ? 'Uredi: ' : 'Nov: ') + (source === 'internal' ? 'članek' : 'povezava');
+  $('lib-ext-fields').style.display = source === 'external' ? '' : 'none';
+  $('lib-int-fields').style.display = source === 'internal' ? '' : 'none';
+
+  $('lib-tagtype').innerHTML = '<option value="">— brez —</option>' + currentEventTypes.map(t => `<option value="${escapeHtml(t.id)}">${escapeHtml(t.label)}</option>`).join('');
+  $('lib-themes').innerHTML = currentEventThemes.map(t => `<label><input type="checkbox" value="${escapeHtml(t.id)}"> ${escapeHtml(t.label)}</label>`).join('');
+  const evs = [...currentEventsList].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+  $('lib-events').innerHTML = evs.length ? evs.map(e => `<label><input type="checkbox" value="${escapeHtml(e.id)}"><span>${escapeHtml(e.title)}</span><small>${escapeHtml(e.date || '')}</small></label>`).join('') : '<small style="color:var(--text3)">Ni dogodkov.</small>';
+  $('lib-author-list').innerHTML = (currentTeamMembers || []).map(m => `<option value="${escapeHtml(m.name)}">`).join('');
+
+  $('lib-title').value = r?.title || '';
+  $('lib-url').value = r?.url || '';
+  $('lib-kind').value = r && r.source === 'external' ? r.kind : '';
+  $('lib-body').value = body;
+  $('lib-author').value = r?.authorName || '';
+  $('lib-desc').value = r?.description || '';
+  $('lib-image').value = r?.imageUrl || '';
+  libShowCover(r?.imageUrl || '');
+  $('lib-cover-status').textContent = '';
+  $('lib-tagtype').value = r?.tagType || '';
+  const themes = new Set(r?.tagThemes || []); document.querySelectorAll('#lib-themes input').forEach(i => { i.checked = themes.has(i.value); });
+  const evIds = new Set(r?.eventIds || []); document.querySelectorAll('#lib-events input').forEach(i => { i.checked = evIds.has(i.value); });
+  $('lib-lang').value = r?.lang || '';
+  $('lib-date').value = r?.publishedAt || '';
+  $('lib-pinned').checked = !!r?.pinned;
+  $('lib-published').checked = r ? r.published : false;
+  libMdTab('write'); libUpdateUrlHint();
+  $('lib-overlay').classList.add('open'); document.body.style.overflow = 'hidden';
+  $('lib-title').focus();
+}
+async function libCloseEditor(force = false) {
+  if (!force && libEd.dirty && !(await showConfirmModal('Zavržem neshranjene spremembe?'))) return;
+  document.getElementById('lib-overlay').classList.remove('open'); document.body.style.overflow = ''; libEd.dirty = false;
+}
+document.getElementById('lib-overlay').addEventListener('input', () => { libEd.dirty = true; });
+document.getElementById('lib-overlay').addEventListener('change', () => { libEd.dirty = true; });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && document.getElementById('lib-overlay').classList.contains('open') && !document.getElementById('confirm-modal-overlay').classList.contains('open')) libCloseEditor();
+});
+
+async function libSaveEditor() {
+  const $ = x => document.getElementById(x);
+  const payload = {
+    id: libEd.id || undefined,
+    source: libEd.source,
+    title: $('lib-title').value.trim(),
+    description: $('lib-desc').value.trim(),
+    imageUrl: $('lib-image').value.trim(),
+    tagType: $('lib-tagtype').value,
+    tagThemes: [...document.querySelectorAll('#lib-themes input:checked')].map(i => i.value),
+    eventIds: [...document.querySelectorAll('#lib-events input:checked')].map(i => i.value),
+    lang: $('lib-lang').value,
+    publishedAt: $('lib-date').value || undefined,
+    pinned: $('lib-pinned').checked,
+    published: $('lib-published').checked
+  };
+  if (!payload.title) { showToast('Naslov je obvezen.', true); $('lib-title').focus(); return; }
+  if (libEd.source === 'external') {
+    payload.url = $('lib-url').value.trim(); payload.kind = $('lib-kind').value;
+    if (!libGuessKind(payload.url)) { showToast('Neveljaven URL.', true); $('lib-url').focus(); return; }
+  } else {
+    payload.body = $('lib-body').value; payload.authorName = $('lib-author').value.trim();
+  }
+  const btn = $('lib-save'); btn.disabled = true;
+  try {
+    await apiCall('/admin/library', { method: 'POST', body: JSON.stringify(payload) });
+    await libCloseEditor(true);
+    loadLibrary();
+    showToast(payload.published ? 'Shranjeno in objavljeno.' : 'Shranjeno kot osnutek.');
+  } catch (e) { showToast(e.message, true); }
+  finally { btn.disabled = false; }
+}
+
+// ── markdown editor ──
+async function libMdTab(which) {
+  const preview = which === 'preview';
+  const $ = x => document.getElementById(x);
+  $('lib-tab-write').classList.toggle('active', !preview); $('lib-tab-preview').classList.toggle('active', preview);
+  $('lib-body').style.display = preview ? 'none' : ''; $('lib-md-tools').style.display = preview ? 'none' : '';
+  $('lib-md-preview').style.display = preview ? 'block' : 'none';
+  if (preview) {
+    try { await libLoadMarkdown(); } catch (e) { showToast(e.message, true); }
+    $('lib-md-preview').innerHTML = renderMarkdown($('lib-body').value) || '<p style="color:var(--text3)">Ni besedila.</p>';
+  }
+}
+function libMdWrap(before, after, placeholder) {
+  const ta = document.getElementById('lib-body'); const s = ta.selectionStart, e = ta.selectionEnd;
+  const sel = ta.value.slice(s, e) || placeholder;
+  ta.setRangeText(before + sel + after, s, e, 'end');
+  ta.focus(); ta.setSelectionRange(s + before.length, s + before.length + sel.length); libEd.dirty = true;
+}
+function libMdLinePrefix(prefix) {
+  const ta = document.getElementById('lib-body');
+  const start = ta.value.lastIndexOf('\n', ta.selectionStart - 1) + 1;
+  ta.setRangeText(prefix, start, start, 'end'); ta.focus(); libEd.dirty = true;
+}
+function libMdLink() {
+  const url = window.prompt('Naslov povezave (https://…):', 'https://'); if (!url) return;
+  libMdWrap('[', `](${url})`, 'besedilo povezave');
+}
+async function libUploadImage(file, maxDim) {
+  if (file.size > 10 * 1024 * 1024) throw new Error('Slika je prevelika (največ 10 MB pred obdelavo).');
+  const blob = await resizeImageFile(file, maxDim, 0.82);
+  const res = await fetch(`${API}/admin/upload-image`, { method: 'POST', headers: { 'Content-Type': 'image/jpeg', 'Authorization': `Bearer ${token}` }, body: blob });
+  const data = await res.json().catch(() => ({}));
+  if (!data.ok) throw new Error(data.error || 'Nalaganje ni uspelo.');
+  return data.url;
+}
+async function libOnCover(e) {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  const st = document.getElementById('lib-cover-status'); st.textContent = 'Nalagam …';
+  try { const url = await libUploadImage(f, 1600); document.getElementById('lib-image').value = url; libShowCover(url); st.textContent = '✓ Naloženo'; libEd.dirty = true; }
+  catch (err) { st.textContent = ''; showToast(err.message, true); }
+}
+async function libOnInlineImage(e) {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  showToast('Nalagam sliko …');
+  try {
+    const url = await libUploadImage(f, 1400);
+    const alt = (window.prompt('Opis slike (za slepe in slabovidne):', '') || '').replace(/[\[\]]/g, '');
+    libMdWrap(`![${alt}](${url})`, '', '');
+  } catch (err) { showToast(err.message, true); }
+}
 </script>
 </body>
 </html>
