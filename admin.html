@@ -505,6 +505,10 @@ main.content { max-width: 900px; margin: 0 auto; padding: 2rem 1.5rem; }
           <div class="stat-value" id="stat-drafts">–</div>
           <div class="stat-label">Osnutkov</div>
         </div>
+        <div class="card stat-card">
+          <div class="stat-value" id="stat-library">–</div>
+          <div class="stat-label">Vnosov v knjižnici</div>
+        </div>
         <div class="card stat-card" id="stat-subscribers-card">
           <div class="stat-value" id="stat-subscribers">–</div>
           <div class="stat-label">Naročnikov na e-novice</div>
@@ -518,6 +522,10 @@ main.content { max-width: 900px; margin: 0 auto; padding: 2rem 1.5rem; }
         <h2>Zadnji dodani dogodki</h2>
         <div id="dashboard-recent-events"><p class="empty-hint">Nalaganje...</p></div>
         <a href="/admin/audit.html" class="discreet-link" id="audit-link">Dnevnik dejanj →</a>
+      </div>
+      <div class="card">
+        <h2>Zadnje dodano v knjižnici</h2>
+        <div id="dashboard-recent-library"><p class="empty-hint">Nalaganje...</p></div>
       </div>
     </div>
 
@@ -2012,7 +2020,28 @@ async function loadLibrary() {
     const data = await apiCall('/admin/library');
     currentLibrary = data.resources || [];
     renderLibraryList();
+    renderLibraryDashboard();
   } catch (e) { showToast(e.message, true); }
+}
+
+// Dashboard (Pregled): published count + the 3 most recently added entries.
+function renderLibraryDashboard() {
+  const stat = document.getElementById('stat-library');
+  if (stat) stat.textContent = currentLibrary.filter(r => r.published).length;
+  const el = document.getElementById('dashboard-recent-library');
+  if (!el) return;
+  const recent = [...currentLibrary]
+    .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''))
+    .slice(0, 3);
+  if (!recent.length) { el.innerHTML = '<p class="empty-hint">V knjižnici še ni vnosov.</p>'; return; }
+  el.innerHTML = recent.map(r => {
+    const meta = KIND_META[r.kind] || KIND_META.link;
+    return `
+    <div class="recent-event-row" onclick="switchTab('library'); libOpenEditor(null,'${r.id}')">
+      <span class="recent-event-title">${r.source === 'internal' ? '✎' : meta.icon} ${escapeHtml(r.title)}</span>
+      <span class="status ${r.published ? 'pub' : 'draft'}">${r.published ? 'Objavljeno' : 'Osnutek'}</span>
+    </div>`;
+  }).join('');
 }
 
 function renderLibraryList() {

@@ -292,4 +292,5 @@ Celovit pregled kode je odkril in odpravil naslednje:
 - `vercel.json`: `Cache-Control` za CSS/JS (5 min + stale-while-revalidate), `/vendor` in ikone (7 dni), `"regions": ["fra1"]` za funkcije. **Upstash baza naj bo v isti regiji (Frankfurt)**; regije obstoječe baze ni mogoče spremeniti, zato bi bilo treba ustvariti novo in prenesti podatke.
 - `api/public.js`: neodvisni Redis klici tečejo vzporedno (`Promise.all`).
 - `_shared.js`: javni podatki se 60 s hranijo v `sessionStorage` (`evpub:v1:*`), zato prehod med stranmi ne kaže skeletona in ne prenaša istih podatkov znova. Posledica: sprememba v adminu se na javni strani lahko pozna do minuto pozneje (enako kot CDN predpomnilnik).
+- Pregled (dashboard) kaže tudi število objavljenih vnosov knjižnice in tri zadnje dodane (klik odpre vnos v urejevalniku).
 - `_shared.css`: `@view-transition` za mehak prehod med stranmi (brskalniki brez podpore ga ignorirajo).
