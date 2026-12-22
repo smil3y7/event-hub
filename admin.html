@@ -396,7 +396,7 @@ main.content { max-width: 900px; margin: 0 auto; padding: 2rem 1.5rem; }
       <div class="field">
         <label for="lib-image">Naslovna slika</label>
         <input type="url" id="lib-image" placeholder="https://… (ali naloži spodaj)" autocomplete="off" oninput="libShowCover(this.value.trim())">
-        <div class="lib-upload-row"><button type="button" class="btn secondary small" onclick="document.getElementById('lib-cover-file').click()">Naloži sliko</button><span id="lib-cover-status"></span></div>
+        <div class="lib-upload-row"><button type="button" class="btn secondary small" onclick="document.getElementById('lib-cover-file').click()">Naloži sliko</button><button type="button" class="btn secondary small" id="lib-cover-remove" style="display:none" onclick="libRemoveCover()">✕ Odstrani sliko</button><span id="lib-cover-status"></span></div>
         <div class="lib-cover-preview" id="lib-cover-preview"></div>
         <p class="hint" style="margin-top:0.35rem">Pri videu brez slike se v predogledu na omrežjih uporabi sličica YouTube.</p>
         <input type="file" id="lib-cover-file" accept="image/*" style="display:none" onchange="libOnCover(event)">
@@ -574,8 +574,9 @@ main.content { max-width: 900px; margin: 0 auto; padding: 2rem 1.5rem; }
               <input type="file" id="ev-image-file" accept="image/jpeg,image/png,image/webp,image/gif" style="flex:1; font-size:0.85rem" onchange="handleImageUpload(event)">
               <span id="upload-status" style="font-size:0.8rem; color:var(--text3); white-space:nowrap"></span>
             </div>
-            <input type="url" id="ev-image" placeholder="...ali prilepi URL slike">
+            <input type="url" id="ev-image" placeholder="...ali prilepi URL slike" oninput="showImagePreview(this.value.trim())">
             <div id="image-preview" style="margin-top:0.6rem"></div>
+            <button type="button" class="btn secondary small" id="ev-image-remove" style="display:none; width:auto; margin-top:0.6rem" onclick="removeEventImage()">✕ Odstrani sliko</button>
           </div>
           <div class="row">
             <div class="field">
@@ -1315,8 +1316,22 @@ async function handleImageUpload(e) {
 function showImagePreview(url, targetId = 'image-preview') {
   const el = document.getElementById(targetId);
   if (!el) return;
+  // The event form has a "remove image" button that only makes sense while an image is set.
+  if (targetId === 'image-preview') {
+    const rm = document.getElementById('ev-image-remove');
+    if (rm) rm.style.display = url ? '' : 'none';
+  }
   if (!url) { el.innerHTML = ''; return; }
-  el.innerHTML = `<img src="${url}" style="max-width:200px; max-height:160px; border-radius:8px; border:1px solid var(--border)" onerror="this.style.display='none'">`;
+  el.innerHTML = `<img src="${escapeHtml(url)}" style="max-width:200px; max-height:160px; border-radius:8px; border:1px solid var(--border)" onerror="this.style.display='none'">`;
+}
+
+// Clears the event's image. Takes effect when the event is saved (the file stays in Blob storage, but nothing links to it any more).
+function removeEventImage() {
+  document.getElementById('ev-image').value = '';
+  document.getElementById('ev-image-file').value = ''; // so choosing the same file again still fires "change"
+  document.getElementById('upload-status').textContent = '';
+  showImagePreview('');
+  showToast('Slika odstranjena. Shrani dogodek, da se sprememba uveljavi.');
 }
 
 // Generic Blob upload: resizes, uploads, sets value on targetInputId, shows preview in targetPreviewId
@@ -2139,6 +2154,15 @@ function libUpdateUrlHint() {
 }
 function libShowCover(url) {
   document.getElementById('lib-cover-preview').innerHTML = url ? `<img src="${escapeHtml(url)}" alt="" referrerpolicy="no-referrer" onerror="this.style.display='none'">` : '';
+  document.getElementById('lib-cover-remove').style.display = url ? '' : 'none';
+}
+// Clears the cover image; takes effect on save (the Blob file stays, but nothing links to it any more).
+function libRemoveCover() {
+  document.getElementById('lib-image').value = '';
+  document.getElementById('lib-cover-file').value = '';
+  document.getElementById('lib-cover-status').textContent = '';
+  libShowCover('');
+  libEd.dirty = true;
 }
 
 async function libOpenEditor(source, id) {
